@@ -85,3 +85,4 @@ Values are now validated against `values.schema.json`, and unknown keys are reje
 - `null` in `server.parameters` leaves the parameter out, so a later values file can unset a parameter set by an earlier one. Before, the schema rejected it.
 - `server.pdb.maxUnavailable: 0` and `server.pdb.minAvailable: 0` are rendered. Before, `minAvailable: 0` was dropped, and `maxUnavailable: 0` alone failed rendering.
 - `server.startupProbe` with only `httpGet` set renders. Before, rendering failed on invalid YAML.
+- `httpGet: null` in `server.startupProbe`, `server.readinessProbe` or `server.livenessProbe` uses a `tcpSocket` handler, like leaving `httpGet` out. Before, it enabled `httpGet`, so a later values file could not turn it off.

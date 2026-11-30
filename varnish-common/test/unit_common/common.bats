@@ -1652,6 +1652,25 @@ backend release-name {
     [ "${actual}" == '{"httpGet":{"port":6081,"path":"/health"}}' ]
 }
 
+@test "${kind}/readinessProbe: a null httpGet from a later values file goes back to tcpSocket" {
+    cd "$(chart_dir)"
+    local base="${BATS_TEST_TMPDIR}/base.yaml" overlay="${BATS_TEST_TMPDIR}/overlay.yaml"
+    printf 'server:\n  readinessProbe:\n    httpGet:\n      path: /health\n' > "${base}"
+    printf 'server:\n  readinessProbe:\n    httpGet: null\n' > "${overlay}"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        -f "${base}" -f "${overlay}" \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+            .readinessProbe | keys' | tee -a /dev/stderr)
+
+    [ "${actual}" == '["tcpSocket","failureThreshold","initialDelaySeconds","periodSeconds","successThreshold","timeoutSeconds"]' ]
+}
+
 @test "${kind}/startupProbe: cannot override port in httpGet" {
     cd "$(chart_dir)"
 

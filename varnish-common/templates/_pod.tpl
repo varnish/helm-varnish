@@ -249,7 +249,7 @@ than one handler.
 {{- fail (print "HTTP support must be enabled to enable " $probeName ": 'server.http.enabled'") }}
 {{- end }}
 {{- $probeName }}:
-  {{- if not (hasKey $probe "httpGet") }}
+  {{- if kindIs "invalid" $probe.httpGet }}
   tcpSocket:
     port: {{ .Values.server.http.port }}
   {{- else }}
