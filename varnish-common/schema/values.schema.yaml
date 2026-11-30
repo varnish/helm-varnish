@@ -1120,26 +1120,28 @@ properties:
               Enables PodDisruptionBudget.
 
           minAvailable:
-            x-type-label: string or number
+            x-type-label: number or percentage
             anyOf:
               - type: integer
                 minimum: 0
               - type: string
-                pattern: "^([0-9]+%?)?$"
-            default: ""
+                pattern: "^(100|[1-9]?[0-9])%$"
+              - type: "null"
+            default: null
             x-since:
               enterprise: v1.2.0
             description: |
               Sets the number or percentage of pods that must be available after the eviction. Required if `server.pdb.enabled` is true and `server.pdb.maxUnavailable` is not set.
 
           maxUnavailable:
-            x-type-label: string or number
+            x-type-label: number or percentage
             anyOf:
               - type: integer
                 minimum: 0
               - type: string
-                pattern: "^([0-9]+%?)?$"
-            default: ""
+                pattern: "^(100|[1-9]?[0-9])%$"
+              - type: "null"
+            default: null
             x-since:
               enterprise: v1.2.0
             description: |

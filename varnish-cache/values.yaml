@@ -614,13 +614,13 @@ server:
 
     # Sets the number or percentage of pods that must be available after the eviction.
     # Required if `server.pdb.enabled` is true and `server.pdb.maxUnavailable` is not set.
-    # Type: string or number
-    minAvailable: ""
+    # Type: number or percentage
+    minAvailable: null
 
     # Sets the number or percentage of pods that can be unavailable after the eviction.
     # Required if `server.pdb.enabled` is true and `server.pdb.minAvailable` is not set.
-    # Type: string or number
-    maxUnavailable: ""
+    # Type: number or percentage
+    maxUnavailable: null
 
   # An object for configuring
   # [Service](https://kubernetes.io/docs/concepts/services-networking/service/).

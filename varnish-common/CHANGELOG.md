@@ -73,6 +73,7 @@ Values are now validated against `values.schema.json`, and unknown keys are reje
 - Ports (`server.http.port`, `server.tls.port`, `hostPort`, `nodePort`, `server.extraListens[].port`, the `server.service` ports and (Enterprise) `server.agent.autoRemove.vcli.internal.port`) only accept integers from 1 to 65535. Quoted ports in values files (`port: "8080"`) and `--set-string` are rejected; write `port: 8080` and use `--set`. `server.service.extraServices[].targetPort` also accepts a port name.
 - `server.replicas` only accepts integers. A quoted number (`replicas: "3"`) or `--set-string` is rejected.
 - (Enterprise) `cluster.primaries` and `cluster.fallback` only accept integers or null. A quoted number, `--set-string` or `""` is rejected; unset them with null or by leaving them out.
+- `server.pdb.minAvailable` and `server.pdb.maxUnavailable` default to null instead of `""`, and only accept an integer, a percentage from `0%` to `100%`, or null. Replace `""` with null, and quoted numbers with numbers.
 
 ### Fixed
 

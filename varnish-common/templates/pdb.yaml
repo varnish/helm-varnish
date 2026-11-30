@@ -1,5 +1,5 @@
 {{- if .Values.server.pdb.enabled }}
-{{- /* 0 is a valid value for both: only null and "" mean unset */}}
+{{- /* 0 is a valid value for both: only null means unset */}}
 {{- $minSet := include "varnish-common.isSet" .Values.server.pdb.minAvailable }}
 {{- $maxSet := include "varnish-common.isSet" .Values.server.pdb.maxUnavailable }}
 {{- if and (not $minSet) (not $maxSet) }}

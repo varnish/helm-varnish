@@ -167,3 +167,12 @@ load _helpers
 @test "PodDisruptionBudget: rejects negative numbers" {
     schema_rejects "at '/server/pdb/minAvailable'" --set 'server.pdb.enabled=true' --set 'server.pdb.minAvailable=-1'
 }
+
+@test "PodDisruptionBudget: rejects strings that are not percentages" {
+    local v
+    for v in 1 150% abc; do
+        schema_rejects "at '/server/pdb/minAvailable'" --set 'server.pdb.enabled=true' --set-string "server.pdb.minAvailable=${v}"
+    done
+    schema_rejects "at '/server/pdb/maxUnavailable'" --set 'server.pdb.enabled=true' --set 'server.pdb.maxUnavailable='
+    schema_accepts --set 'server.pdb.enabled=true' --set 'server.pdb.maxUnavailable=100%' --show-only templates/pdb.yaml
+}

@@ -1080,13 +1080,13 @@ Enables PodDisruptionBudget.
 
 **server.pdb.minAvailable**
 
-- Type: string or number
+- Type: number or percentage
 
 Sets the number or percentage of pods that must be available after the eviction. Required if `server.pdb.enabled` is true and `server.pdb.maxUnavailable` is not set.
 
 **server.pdb.maxUnavailable**
 
-- Type: string or number
+- Type: number or percentage
 
 Sets the number or percentage of pods that can be unavailable after the eviction. Required if `server.pdb.enabled` is true and `server.pdb.minAvailable` is not set.
 
