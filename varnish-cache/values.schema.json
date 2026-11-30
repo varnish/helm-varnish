@@ -91,6 +91,18 @@
         }
       ]
     },
+    "seconds": {
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "type": "string",
+          "pattern": "^[0-9]+(\\.[0-9]+)?$"
+        }
+      ]
+    },
     "intOrDash": {
       "anyOf": [
         {
@@ -721,11 +733,7 @@
               "description": "Configures the \"sleep\" delayed shutdown method.\n",
               "properties": {
                 "seconds": {
-                  "type": [
-                    "integer",
-                    "number",
-                    "string"
-                  ],
+                  "$ref": "#/definitions/seconds",
                   "default": 90,
                   "description": "Sets the number of seconds to sleep before SIGHUP is sent to Varnish Cache. Only applicable when `server.delayedShutdown.method` is set to \"sleep\".\n"
                 }
@@ -737,20 +745,12 @@
               "description": "Configures the \"mempool\" delayed shutdown method.\n",
               "properties": {
                 "pollSeconds": {
-                  "type": [
-                    "integer",
-                    "number",
-                    "string"
-                  ],
+                  "$ref": "#/definitions/seconds",
                   "default": 1,
                   "description": "Sets the number of seconds to poll for `MEMPOOL.sess` stats. Only applicable when `server.delayedShutdown.method` is set to \"mempool\".\n\nThis value requires tuning to traffic patterns. If the time between each traffic took more than `server.delayedShutdown.mempool.pollSeconds`, then Varnish Cache could be signaled to SIGHUP too early, leading to an HTTP 502 error on the load balancer (as Varnish Cache already stopped accepting connection).\n"
                 },
                 "waitSeconds": {
-                  "type": [
-                    "integer",
-                    "number",
-                    "string"
-                  ],
+                  "$ref": "#/definitions/seconds",
                   "default": 5,
                   "description": "Sets the number of seconds to wait after `MEMPOOL.sess` turned zero. Only applicable when `server.delayedShutdown.method` is set to \"mempool\".\n"
                 }

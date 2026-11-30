@@ -497,7 +497,7 @@ server:
     sleep:
       # Sets the number of seconds to sleep before SIGHUP is sent to Varnish Cache. Only
       # applicable when `server.delayedShutdown.method` is set to "sleep".
-      # Type: number or string
+      # Type: number
       # Availability: v1.1.0
       seconds: 90
 
@@ -511,13 +511,13 @@ server:
       # took more than `server.delayedShutdown.mempool.pollSeconds`, then Varnish Cache
       # could be signaled to SIGHUP too early, leading to an HTTP 502 error on the load
       # balancer (as Varnish Cache already stopped accepting connection).
-      # Type: number or string
+      # Type: number
       # Availability: v1.1.0
       pollSeconds: 1
 
       # Sets the number of seconds to wait after `MEMPOOL.sess` turned zero. Only
       # applicable when `server.delayedShutdown.method` is set to "mempool".
-      # Type: number or string
+      # Type: number
       # Availability: v1.1.0
       waitSeconds: 5
 

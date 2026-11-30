@@ -86,6 +86,14 @@ definitions:
         minimum: 0
       - type: string
         pattern: "^[0-9]+$"
+  seconds:
+    x-type-label: number
+    anyOf:
+      - type: number
+        minimum: 0
+      # --set passes fractions (0.5) as strings
+      - type: string
+        pattern: "^[0-9]+(\\.[0-9]+)?$"
   intOrDash:
     x-type-label: number or "-"
     anyOf:
@@ -956,7 +964,7 @@ properties:
               Configures the "sleep" delayed shutdown method.
             properties:
               seconds:
-                type: [integer, number, string]
+                $ref: "#/definitions/seconds"
                 default: 90
                 x-since:
                   cache: v1.1.0
@@ -970,7 +978,7 @@ properties:
               Configures the "mempool" delayed shutdown method.
             properties:
               pollSeconds:
-                type: [integer, number, string]
+                $ref: "#/definitions/seconds"
                 default: 1
                 x-since:
                   cache: v1.1.0
@@ -980,7 +988,7 @@ properties:
                   This value requires tuning to traffic patterns. If the time between each traffic took more than `server.delayedShutdown.mempool.pollSeconds`, then {product} could be signaled to SIGHUP too early, leading to an HTTP 502 error on the load balancer (as {product} already stopped accepting connection).
 
               waitSeconds:
-                type: [integer, number, string]
+                $ref: "#/definitions/seconds"
                 default: 5
                 x-since:
                   cache: v1.1.0
@@ -995,7 +1003,7 @@ properties:
               Configures the "shutdown_delay" delayed shutdown method. It is similar to `sleep`, but uses the `shutdown_delay` feature of {product} (6.0.13r2 and newer) to perform the wait in-engine instead of relying on `preStop` and an external command.
             properties:
               seconds:
-                type: [integer, number, string]
+                $ref: "#/definitions/seconds"
                 default: 90
                 description: |
                   Sets the number of seconds to delay the shutdown in-engine. Only applicable when `server.delayedShutdown.method` is set to "shutdown_delay".

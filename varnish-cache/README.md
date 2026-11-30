@@ -931,7 +931,7 @@ Configures the "sleep" delayed shutdown method.
 
 **server.delayedShutdown.sleep.seconds**
 
-- Type: number or string
+- Type: number
 - Default: `90`
 - Availability: v1.1.0
 
@@ -945,7 +945,7 @@ Configures the "mempool" delayed shutdown method.
 
 **server.delayedShutdown.mempool.pollSeconds**
 
-- Type: number or string
+- Type: number
 - Default: `1`
 - Availability: v1.1.0
 
@@ -955,7 +955,7 @@ This value requires tuning to traffic patterns. If the time between each traffic
 
 **server.delayedShutdown.mempool.waitSeconds**
 
-- Type: number or string
+- Type: number
 - Default: `5`
 - Availability: v1.1.0
 

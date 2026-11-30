@@ -475,3 +475,14 @@ EOT
   schema_accepts --set global.imagePullSecrets=null --set extraManifests=null --set server.vcls.routes=null \
     --set server.varnishncsa.extraArgs=null --set server.extraVolumes=null --set server.resources=null
 }
+
+@test "Schema: delayedShutdown seconds are numbers" {
+  local s
+  for s in 90s '5;reboot' -5; do
+    schema_rejects "at '/server/delayedShutdown/mempool/waitSeconds'" --set server.terminationGracePeriodSeconds=100 \
+      --set server.delayedShutdown.method=mempool --set "server.delayedShutdown.mempool.waitSeconds=${s}"
+  done
+  schema_accepts --set server.terminationGracePeriodSeconds=100 --set server.delayedShutdown.method=mempool \
+    --set server.delayedShutdown.mempool.pollSeconds=0.5 --set-string server.delayedShutdown.mempool.waitSeconds=5
+  [[ "$output" == *"sleep 0.5"* ]]
+}

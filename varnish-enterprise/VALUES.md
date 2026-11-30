@@ -835,7 +835,7 @@ Configures the "sleep" delayed shutdown method.
 
 **server.delayedShutdown.sleep.seconds**
 
-- Type: number or string
+- Type: number
 - Default: `90`
 
 Sets the number of seconds to sleep before SIGHUP is sent to Varnish Enterprise. Only applicable when `server.delayedShutdown.method` is set to "sleep".
@@ -848,7 +848,7 @@ Configures the "mempool" delayed shutdown method.
 
 **server.delayedShutdown.mempool.pollSeconds**
 
-- Type: number or string
+- Type: number
 - Default: `1`
 
 Sets the number of seconds to poll for `MEMPOOL.sess` stats. Only applicable when `server.delayedShutdown.method` is set to "mempool".
@@ -857,7 +857,7 @@ This value requires tuning to traffic patterns. If the time between each traffic
 
 **server.delayedShutdown.mempool.waitSeconds**
 
-- Type: number or string
+- Type: number
 - Default: `5`
 
 Sets the number of seconds to wait after `MEMPOOL.sess` turned zero. Only applicable when `server.delayedShutdown.method` is set to "mempool".
@@ -870,7 +870,7 @@ Configures the "shutdown_delay" delayed shutdown method. It is similar to `sleep
 
 **server.delayedShutdown.shutdownDelay.seconds**
 
-- Type: number or string
+- Type: number
 - Default: `90`
 
 Sets the number of seconds to delay the shutdown in-engine. Only applicable when `server.delayedShutdown.method` is set to "shutdown_delay".

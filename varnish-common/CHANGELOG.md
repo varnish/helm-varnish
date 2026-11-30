@@ -66,6 +66,7 @@ Values are now validated against `values.schema.json`, and unknown keys are reje
 - (Enterprise) `server.mse4.persistence.accessModes` and `server.agent.persistence.accessModes` need at least one of `ReadWriteOnce`, `ReadOnlyMany`, `ReadWriteMany` or `ReadWriteOncePod`. The API server rejected a PersistentVolumeClaim without access modes.
 - `server.extraListens[].user` and `group` only accept names. varnishd does not accept numeric IDs, and the Pod failed to start.
 - (Enterprise) `server.agent.autoRemove.vcli.username` and `password` only accept strings. Quote numeric credentials in values files (`password: "0123"`) or pass them with `--set-string`. A YAML number was rendered differently from what was written (`0123` became `83`).
+- `server.delayedShutdown.sleep.seconds`, `mempool.pollSeconds`, `mempool.waitSeconds` and (Enterprise) `shutdownDelay.seconds` only accept non-negative numbers, or strings holding one (`"0.5"`). Write `90` instead of `90s`.
 
 ### Fixed
 
