@@ -117,22 +117,15 @@
       ]
     },
     "probe": {
-      "anyOf": [
-        {
-          "type": [
-            "object",
-            "null"
-          ]
-        },
-        {
-          "const": ""
-        }
+      "type": [
+        "object",
+        "null"
       ]
     },
     "toggleableProbe": {
       "anyOf": [
         {
-          "$ref": "#/definitions/probe"
+          "type": "object"
         },
         {
           "const": false

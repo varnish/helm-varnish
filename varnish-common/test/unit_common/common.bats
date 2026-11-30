@@ -550,9 +550,9 @@ release-namespace: {{ .Release.Namespace }}
         --set "server.kind=${kind}" \
         --set 'server.http.enabled=false' \
         --set 'server.service.enabled=false' \
-        --set 'server.startupProbe=' \
-        --set 'server.readinessProbe=' \
-        --set 'server.livenessProbe=' \
+        --set 'server.startupProbe=false' \
+        --set 'server.readinessProbe=false' \
+        --set 'server.livenessProbe=false' \
         --namespace default \
         --show-only ${template} \
         . || render_failed) |
@@ -592,8 +592,8 @@ release-namespace: {{ .Release.Namespace }}
         --set 'server.http.enabled=false' \
         --set 'server.service.enabled=false' \
         --set 'server.startupProbe.initialDelaySeconds=' \
-        --set 'server.readinessProbe=' \
-        --set 'server.livenessProbe=' \
+        --set 'server.readinessProbe=false' \
+        --set 'server.livenessProbe=false' \
         --namespace default \
         --show-only ${template} \
         .
@@ -609,7 +609,7 @@ release-namespace: {{ .Release.Namespace }}
         --set "server.kind=${kind}" \
         --set 'server.http.enabled=false' \
         --set 'server.service.enabled=false' \
-        --set 'server.livenessProbe=' \
+        --set 'server.livenessProbe=false' \
         --namespace default \
         --show-only ${template} \
         .
@@ -625,7 +625,7 @@ release-namespace: {{ .Release.Namespace }}
         --set "server.kind=${kind}" \
         --set 'server.http.enabled=false' \
         --set 'server.service.enabled=false' \
-        --set 'server.readinessProbe=' \
+        --set 'server.readinessProbe=false' \
         --namespace default \
         --show-only ${template} \
         .
@@ -1602,7 +1602,7 @@ backend release-name {
         --set 'server.startupProbe.timeoutSeconds=2' \
         --set 'server.startupProbe.successThreshold=2' \
         --set 'server.startupProbe.failureThreshold=6' \
-        --set 'server.startupProbe.httpGet=' \
+        --set-json 'server.startupProbe.httpGet={}' \
         --namespace default \
         --show-only ${template} \
         . || render_failed) | tee -a /dev/stderr |
@@ -1722,7 +1722,7 @@ backend release-name {
         --set 'server.readinessProbe.timeoutSeconds=2' \
         --set 'server.readinessProbe.successThreshold=2' \
         --set 'server.readinessProbe.failureThreshold=6' \
-        --set 'server.readinessProbe.httpGet=' \
+        --set-json 'server.readinessProbe.httpGet={}' \
         --namespace default \
         --show-only ${template} \
         . || render_failed) | tee -a /dev/stderr |
@@ -1800,7 +1800,7 @@ backend release-name {
 
     local actual=$((helm template \
         --set "server.kind=${kind}" \
-        --set 'server.readinessProbe=' \
+        --set 'server.readinessProbe=false' \
         --namespace default \
         --show-only ${template} \
         . || render_failed) | tee -a /dev/stderr |
@@ -1841,7 +1841,7 @@ backend release-name {
         --set 'server.livenessProbe.timeoutSeconds=2' \
         --set 'server.livenessProbe.successThreshold=2' \
         --set 'server.livenessProbe.failureThreshold=6' \
-        --set 'server.livenessProbe.httpGet=' \
+        --set-json 'server.livenessProbe.httpGet={}' \
         --namespace default \
         --show-only ${template} \
         . || render_failed) | tee -a /dev/stderr |
@@ -1901,7 +1901,7 @@ backend release-name {
 
     local actual=$((helm template \
         --set "server.kind=${kind}" \
-        --set 'server.livenessProbe=' \
+        --set 'server.livenessProbe=false' \
         --namespace default \
         --show-only ${template} \
         . || render_failed) | tee -a /dev/stderr |
@@ -3094,8 +3094,8 @@ env: {
         --set 'server.agent.enabled=true' \
         --set 'server.http.enabled=false' \
         --set 'server.service.enabled=false' \
-        --set 'server.livenessProbe=' \
-        --set 'server.readinessProbe=' \
+        --set 'server.livenessProbe=false' \
+        --set 'server.readinessProbe=false' \
         --namespace default \
         --show-only ${template} \
         .

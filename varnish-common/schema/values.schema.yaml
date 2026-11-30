@@ -100,13 +100,11 @@ definitions:
       - const: "-"
   probe:
     x-type-label: object
-    anyOf:
-      - type: [object, "null"]
-      - const: ""
+    type: [object, "null"]
   toggleableProbe:
     x-type-label: object or false
     anyOf:
-      - $ref: "#/definitions/probe"
+      - type: object
       - const: false
   sizeString:
     x-type-label: string

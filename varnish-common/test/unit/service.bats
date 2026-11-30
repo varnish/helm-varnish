@@ -49,9 +49,9 @@ load _helpers
     cd "$(chart_dir)"
     local object=$((helm template \
         --set 'server.http.enabled=false' \
-        --set 'server.startupProbe=' \
-        --set 'server.readinessProbe=' \
-        --set 'server.livenessProbe=' \
+        --set 'server.startupProbe=false' \
+        --set 'server.readinessProbe=false' \
+        --set 'server.livenessProbe=false' \
         --set 'server.tls.enabled=true' \
         --set 'server.tls.config=frontend = {}' \
         --namespace default \

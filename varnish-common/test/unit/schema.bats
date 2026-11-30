@@ -331,8 +331,9 @@ EOT
   schema_rejects "at '/server/topologySpreadConstraints'" --set server.topologySpreadConstraints.maxSkew=1
 }
 
-@test "Schema: accepts an empty-string probe" {
-  schema_accepts --set server.livenessProbe=
+@test "Schema: rejects an empty-string probe or httpGet" {
+  schema_rejects "at '/server/livenessProbe'" --set server.livenessProbe=
+  schema_rejects "at '/server/livenessProbe/httpGet'" --set server.livenessProbe.httpGet=
 }
 
 @test "Schema: rejects a numeric probe" {
