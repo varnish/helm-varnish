@@ -441,3 +441,16 @@ EOT
   schema_accepts --set server.terminationGracePeriodSeconds=0
   schema_rejects "at '/server/terminationGracePeriodSeconds'" --set server.terminationGracePeriodSeconds=-1
 }
+
+@test "Schema: rejects null networkPolicy rules and ingress.tls items" {
+  # a sparse --set index makes Helm insert a null item; a null rule would allow all traffic
+  schema_rejects "at '/server/networkPolicy/extraIngress/0'" --set server.networkPolicy.enabled=true \
+    --set server.networkPolicy.allowIngress=false --set 'server.networkPolicy.extraIngress[1].ports[0].port=80'
+  schema_rejects "at '/server/networkPolicy/extraEgress/0'" --set server.networkPolicy.enabled=true \
+    --set server.networkPolicy.allowEgress=false --set 'server.networkPolicy.extraEgress[1].ports[0].port=80'
+  schema_rejects "at '/server/ingress/tls/0'" --set server.ingress.enabled=true \
+    --set 'server.ingress.tls[1].secretName=a'
+  # a null global.podSecurityContext still unsets the default
+  schema_accepts --set global.podSecurityContext=null
+  [[ "$output" != *"fsGroup"* ]]
+}

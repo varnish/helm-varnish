@@ -60,6 +60,7 @@ Values are now validated against `values.schema.json`, and unknown keys are reje
 - Rendering fails when `global.labels` or `global.podLabels` changes a selector label (`app.kubernetes.io/name`, `app.kubernetes.io/instance`), or when `global.podAnnotations` changes a `checksum/...` annotation. Before, a selector label changed through `global.podLabels` made the API server reject the workload, since its Pods no longer matched its selector, and a changed checksum stopped the Pods from restarting on a configuration change. `global.labels` is checked too, so the workload and its Pods keep the same selector labels.
 - Rendering fails when `server.startupProbe`, `server.readinessProbe` or `server.livenessProbe` has more than one of `exec`, `grpc`, `tcpSocket` and `httpGet`, which the API server rejected. Keep one and set the others to null.
 - The varnishncsa and OTEL containers no longer mount the `<release>-config-shared` volume at `/etc/varnish/shared`. It now holds the varnishd secret, which they don't need; add it back with `server.varnishncsa.extraVolumeMounts` if your setup reads that directory.
+- `null` items are rejected in `server.networkPolicy.extraIngress`, `server.networkPolicy.extraEgress` and `server.ingress.tls`. A null rule most likely allowed all traffic, and a null TLS item failed rendering.
 
 ### Fixed
 

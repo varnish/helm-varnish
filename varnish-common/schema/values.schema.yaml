@@ -54,7 +54,7 @@ definitions:
       type: object
   k8sObject:
     x-type-label: object
-    type: [object, "null"]
+    type: object
   extraArgs:
     x-type-label: string or array of strings
     type: [array, string, "null"]
