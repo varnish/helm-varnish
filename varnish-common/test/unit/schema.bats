@@ -454,3 +454,14 @@ EOT
   schema_accepts --set global.podSecurityContext=null
   [[ "$output" != *"fsGroup"* ]]
 }
+
+@test "Schema: rejects null list item fields" {
+  schema_rejects "at '/server/vcls/routes/0/hostnames'" \
+    --set 'server.vcls.routes[0].vclContent=x' --set 'server.vcls.routes[0].hostnames=null'
+  schema_rejects "at '/server/vcls/routes/0/name'" \
+    --set 'server.vcls.routes[0].vclContent=x' --set 'server.vcls.routes[0].name=null'
+  schema_rejects "at '/server/ingress/hosts/0/paths'" \
+    --set 'server.ingress.hosts[0].host=a' --set 'server.ingress.hosts[0].paths=null'
+  schema_rejects "at '/extraManifests/0/checksum'" \
+    --set 'extraManifests[0].data.kind=ConfigMap' --set 'extraManifests[0].checksum=null'
+}

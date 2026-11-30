@@ -863,11 +863,11 @@ properties:
               required: [vclContent]
               properties:
                 name:
-                  type: [string, "null"]
+                  type: string
                   description: |
                     The name of the route, used as a VCL label, so it must start with a letter. Defaults to the first hostname, prefixed with `route_` if it does not start with a letter, or to `any` for a route without hostnames.
                 hostnames:
-                  type: [array, "null"]
+                  type: array
                   x-type-label: array of strings
                   items:
                     type: string
@@ -1333,7 +1333,7 @@ properties:
                   description: |
                     Sets the hostname to route traffic for.
                 paths:
-                  type: [array, "null"]
+                  type: array
                   items:
                     type: string
                   description: |
@@ -2139,7 +2139,7 @@ properties:
           description: |
             The name of the manifest. Only used if `extraManifests[].checksum` is `true`.
         checksum:
-          type: [boolean, "null"]
+          type: boolean
           description: |
             Whether to attach the manifest's checksum to that of the workload in order to force an automatic rollout when the manifest is updated.
         data:
