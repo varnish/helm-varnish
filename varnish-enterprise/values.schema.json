@@ -642,7 +642,8 @@
               "string",
               "number",
               "boolean",
-              "array"
+              "array",
+              "null"
             ]
           },
           "default": {},

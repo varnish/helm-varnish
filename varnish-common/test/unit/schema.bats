@@ -521,3 +521,12 @@ EOT
   [[ "$output" != *'map['* ]]
   schema_rejects "at '/server/extraEnvs/A'" --set-json 'server.extraEnvs={"A":{"value":"x"}}'
 }
+
+@test "Schema: parameters accept null to unset a parameter from an earlier values file" {
+  local base="${BATS_TEST_TMPDIR}/base.yaml" overlay="${BATS_TEST_TMPDIR}/overlay.yaml"
+  printf 'server:\n  parameters:\n    workspaceClient: 64k\n    defaultTtl: 60\n' > "${base}"
+  printf 'server:\n  parameters:\n    defaultTtl: null\n' > "${overlay}"
+  schema_accepts -f "${base}" -f "${overlay}"
+  [[ "$output" == *"workspace_client=64k"* ]]
+  [[ "$output" != *"default_ttl"* ]]
+}
