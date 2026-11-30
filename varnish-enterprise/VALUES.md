@@ -1980,14 +1980,14 @@ The URL of the Varnish Controller API (APIGW) used by the VCLI container, for ex
 
 **server.agent.autoRemove.vcli.username**
 
-- Type: string or number
+- Type: string
 - Default: `admin`
 
 Configures the username to connect to Varnish Controller API.
 
 **server.agent.autoRemove.vcli.password**
 
-- Type: string or number
+- Type: string
 
 The password of `server.agent.autoRemove.vcli.username` for the Varnish Controller API. When empty, `server.agent.autoRemove.vcli.passwordFrom` is used.
 

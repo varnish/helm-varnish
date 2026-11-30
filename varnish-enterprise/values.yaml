@@ -1483,12 +1483,12 @@ server:
         externalAddress: ""
 
         # Configures the username to connect to Varnish Controller API.
-        # Type: string or number
+        # Type: string
         username: "admin"
 
         # The password of `server.agent.autoRemove.vcli.username` for the Varnish
         # Controller API. When empty, `server.agent.autoRemove.vcli.passwordFrom` is used.
-        # Type: string or number
+        # Type: string
         password: ""
 
         # Reads the Varnish Controller API password from a Kubernetes secret. Used when

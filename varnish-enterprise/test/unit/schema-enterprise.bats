@@ -59,13 +59,16 @@ load _helpers
   schema_rejects "additional properties 'enable' not allowed" --set server.agent.enable=true
 }
 
-@test "Schema: vcli credentials accept numbers from --set" {
+@test "Schema: vcli credentials are strings" {
   schema_accepts --set server.agent.enabled=true \
-    --set server.agent.autoRemove.method=vcli --set server.agent.autoRemove.vcli.username=1000 \
-    --set server.agent.autoRemove.vcli.password=123456 --set server.agent.autoRemove.vcli.internal.enabled=false \
+    --set server.agent.autoRemove.method=vcli --set-string server.agent.autoRemove.vcli.username=1000 \
+    --set-string server.agent.autoRemove.vcli.password=0123 --set server.agent.autoRemove.vcli.internal.enabled=false \
     --set server.agent.autoRemove.vcli.externalAddress=https://c.example
-  [[ "$output" == *'value: "123456"'* ]]
+  [[ "$output" == *'value: "0123"'* ]]
   [[ "$output" == *'value: "1000"'* ]]
+  # a YAML number would be rendered differently (0123 is octal 83)
+  schema_rejects "at '/server/agent/autoRemove/vcli/password'" --set server.agent.autoRemove.vcli.password=123456
+  schema_rejects "at '/server/agent/autoRemove/vcli/username'" --set server.agent.autoRemove.vcli.username=1000
 }
 
 @test "Schema: agent storageSize accepts Kubernetes quantities" {
