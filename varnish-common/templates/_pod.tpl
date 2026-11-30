@@ -261,7 +261,9 @@ than one handler.
     port: {{ .Values.server.http.port }}
     {{- toYaml (merge $httpGet (dict "path" "/")) | nindent 4 }}
   {{- end }}
-  {{- toYaml (omit $probe "httpGet") | nindent 2 }}
+  {{- with omit $probe "httpGet" }}
+  {{- toYaml . | nindent 2 }}
+  {{- end }}
 {{- end }}
 {{- end }}
 {{- end }}

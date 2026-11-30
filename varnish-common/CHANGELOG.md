@@ -84,3 +84,4 @@ Values are now validated against `values.schema.json`, and unknown keys are reje
 - Numbers of 1000000 or more from values files are rendered as integers instead of in scientific notation (`1e+06`), which varnishd rejected. This applies to `server.parameters`, the object form of the `extraEnvs` keys, `server.varnishncsa.extraArgs`, (Enterprise) `server.agent.extraArgs`, `server.delayedShutdown` and `server.terminationGracePeriodSeconds`.
 - `null` in `server.parameters` leaves the parameter out, so a later values file can unset a parameter set by an earlier one. Before, the schema rejected it.
 - `server.pdb.maxUnavailable: 0` and `server.pdb.minAvailable: 0` are rendered. Before, `minAvailable: 0` was dropped, and `maxUnavailable: 0` alone failed rendering.
+- `server.startupProbe` with only `httpGet` set renders. Before, rendering failed on invalid YAML.
