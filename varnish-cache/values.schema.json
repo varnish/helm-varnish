@@ -94,18 +94,6 @@
         }
       ]
     },
-    "nonNegInt": {
-      "anyOf": [
-        {
-          "type": "integer",
-          "minimum": 0
-        },
-        {
-          "type": "string",
-          "pattern": "^[0-9]+$"
-        }
-      ]
-    },
     "seconds": {
       "anyOf": [
         {
@@ -346,7 +334,8 @@
       ],
       "properties": {
         "replicas": {
-          "$ref": "#/definitions/nonNegInt",
+          "type": "integer",
+          "minimum": 0,
           "default": 1,
           "description": "Specifies the number of replicas to deploy Varnish Cache server. The value is ignored if `server.kind` is \"DaemonSet\".\n\nWhen `server.autoscaling.enabled` is set to `true`, and `server.autoscaling.minReplicas` is `-`, the value of `server.replicas` will be used. `server.replicas` is ignored if `server.autoscaling.minReplicas` is set to a number.\n"
         },

@@ -85,13 +85,6 @@ definitions:
         allOf:
           - pattern: "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
           - pattern: "[a-z]"
-  nonNegInt:
-    x-type-label: number
-    anyOf:
-      - type: integer
-        minimum: 0
-      - type: string
-        pattern: "^[0-9]+$"
   seconds:
     x-type-label: number
     anyOf:
@@ -396,7 +389,9 @@ properties:
     required: [vcls]
     properties:
       replicas:
-        $ref: "#/definitions/nonNegInt"
+        type: integer
+        x-type-label: number
+        minimum: 0
         default: 1
         description: |
           Specifies the number of replicas to deploy {product} server. The value is ignored if `server.kind` is "DaemonSet".

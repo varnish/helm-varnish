@@ -89,6 +89,8 @@ EOT
 }
 
 @test "Schema: rejects a non-numeric server.replicas" {
+  schema_rejects "at '/server/replicas'" --set-string server.replicas=3
+  schema_rejects "at '/server/replicas'" --set server.replicas=-1
   schema_rejects "at '/server/replicas'" --set server.replicas=abc
 }
 
