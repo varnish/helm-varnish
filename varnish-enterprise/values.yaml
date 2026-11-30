@@ -202,7 +202,7 @@ server:
   # ignored if `server.kind` is "DaemonSet".
   #
   # When `server.autoscaling.enabled` is set to `true`, and
-  # `server.autoscaling.minReplicas` is `-`, the value of `server.replicas` will be used.
+  # `server.autoscaling.minReplicas` is null, the value of `server.replicas` will be used.
   # `server.replicas` is ignored if `server.autoscaling.minReplicas` is set to a number.
   # Type: number
   replicas: 1
@@ -715,10 +715,10 @@ server:
     # Type: boolean
     enabled: false
 
-    # Sets the minimum number of replicas to always keep running. When set to "-", the
-    # value of `server.replicas` is used.
-    # Type: number or "-"
-    minReplicas: "-"
+    # Sets the minimum number of replicas to always keep running. When null, the value of
+    # `server.replicas` is used.
+    # Type: number
+    minReplicas: null
 
     # Sets the maximum number of replicas to run at most.
     # Type: number

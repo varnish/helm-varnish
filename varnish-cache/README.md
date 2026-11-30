@@ -453,7 +453,7 @@ Overrides the name of the service account. By default, the full name of the char
 
 Specifies the number of replicas to deploy Varnish Cache server. The value is ignored if `server.kind` is "DaemonSet".
 
-When `server.autoscaling.enabled` is set to `true`, and `server.autoscaling.minReplicas` is `-`, the value of `server.replicas` will be used. `server.replicas` is ignored if `server.autoscaling.minReplicas` is set to a number.
+When `server.autoscaling.enabled` is set to `true`, and `server.autoscaling.minReplicas` is null, the value of `server.replicas` will be used. `server.replicas` is ignored if `server.autoscaling.minReplicas` is set to a number.
 
 **server.kind**
 
@@ -1003,10 +1003,9 @@ Enables the [HorizontalPodAutoscaling][k8s-hpa] with the Varnish Cache Pod. `ser
 
 **server.autoscaling.minReplicas**
 
-- Type: number or "-"
-- Default: `-`
+- Type: number
 
-Sets the minimum number of replicas to always keep running. When set to "-", the value of `server.replicas` is used.
+Sets the minimum number of replicas to always keep running. When null, the value of `server.replicas` is used.
 
 **server.autoscaling.maxReplicas**
 

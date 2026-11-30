@@ -106,16 +106,6 @@
         }
       ]
     },
-    "intOrDash": {
-      "anyOf": [
-        {
-          "type": "integer"
-        },
-        {
-          "const": "-"
-        }
-      ]
-    },
     "boolOrDash": {
       "anyOf": [
         {
@@ -389,7 +379,7 @@
           "type": "integer",
           "minimum": 0,
           "default": 1,
-          "description": "Specifies the number of replicas to deploy Varnish Enterprise server. The value is ignored if `server.kind` is \"DaemonSet\".\n\nWhen `server.autoscaling.enabled` is set to `true`, and `server.autoscaling.minReplicas` is `-`, the value of `server.replicas` will be used. `server.replicas` is ignored if `server.autoscaling.minReplicas` is set to a number.\n"
+          "description": "Specifies the number of replicas to deploy Varnish Enterprise server. The value is ignored if `server.kind` is \"DaemonSet\".\n\nWhen `server.autoscaling.enabled` is set to `true`, and `server.autoscaling.minReplicas` is null, the value of `server.replicas` will be used. `server.replicas` is ignored if `server.autoscaling.minReplicas` is set to a number.\n"
         },
         "kind": {
           "type": "string",
@@ -957,9 +947,13 @@
               "description": "Enables the [HorizontalPodAutoscaling][k8s-hpa] with the Varnish Enterprise Pod. `server.replicas` is ignored if autoscaling is enabled. Rendering fails when `server.kind` is `DaemonSet`, which has no replicas to scale.\n"
             },
             "minReplicas": {
-              "$ref": "#/definitions/intOrDash",
-              "default": "-",
-              "description": "Sets the minimum number of replicas to always keep running. When set to \"-\", the value of `server.replicas` is used.\n"
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "default": null,
+              "description": "Sets the minimum number of replicas to always keep running. When null, the value of `server.replicas` is used.\n"
             },
             "maxReplicas": {
               "type": "integer",

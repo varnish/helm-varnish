@@ -22,7 +22,7 @@ spec:
     apiVersion: apps/v1
     kind: {{ .Values.server.kind }}
     name: {{ include "varnish-common.fullname" . }}
-  minReplicas: {{ if and (eq (kindOf .Values.server.autoscaling.minReplicas) "string") (eq .Values.server.autoscaling.minReplicas "-") }}{{ .Values.server.replicas }}{{ else }}{{ .Values.server.autoscaling.minReplicas }}{{ end }}
+  minReplicas: {{ if kindIs "invalid" .Values.server.autoscaling.minReplicas }}{{ .Values.server.replicas }}{{ else }}{{ .Values.server.autoscaling.minReplicas }}{{ end }}
   maxReplicas: {{ .Values.server.autoscaling.maxReplicas }}
   {{- if not (empty .Values.server.autoscaling.behavior) }}
   {{- $tp := kindOf .Values.server.autoscaling.behavior }}

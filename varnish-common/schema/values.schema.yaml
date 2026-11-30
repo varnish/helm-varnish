@@ -93,11 +93,6 @@ definitions:
       # --set passes fractions (0.5) as strings
       - type: string
         pattern: "^[0-9]+(\\.[0-9]+)?$"
-  intOrDash:
-    x-type-label: number or "-"
-    anyOf:
-      - type: integer
-      - const: "-"
   boolOrDash:
     x-type-label: boolean or "-"
     anyOf:
@@ -396,7 +391,7 @@ properties:
         description: |
           Specifies the number of replicas to deploy {product} server. The value is ignored if `server.kind` is "DaemonSet".
 
-          When `server.autoscaling.enabled` is set to `true`, and `server.autoscaling.minReplicas` is `-`, the value of `server.replicas` will be used. `server.replicas` is ignored if `server.autoscaling.minReplicas` is set to a number.
+          When `server.autoscaling.enabled` is set to `true`, and `server.autoscaling.minReplicas` is null, the value of `server.replicas` will be used. `server.replicas` is ignored if `server.autoscaling.minReplicas` is set to a number.
 
       kind:
         type: string
@@ -1051,10 +1046,12 @@ properties:
               Enables the [HorizontalPodAutoscaling][k8s-hpa] with the {product} Pod. `server.replicas` is ignored if autoscaling is enabled. Rendering fails when `server.kind` is `DaemonSet`, which has no replicas to scale.
 
           minReplicas:
-            $ref: "#/definitions/intOrDash"
-            default: "-"
+            type: [integer, "null"]
+            x-type-label: number
+            minimum: 0
+            default: null
             description: |
-              Sets the minimum number of replicas to always keep running. When set to "-", the value of `server.replicas` is used.
+              Sets the minimum number of replicas to always keep running. When null, the value of `server.replicas` is used.
 
           maxReplicas:
             type: integer

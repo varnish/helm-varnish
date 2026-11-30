@@ -347,8 +347,10 @@ EOT
   schema_rejects "at '/server/ingress/hosts/0/paths/0'" --set server.ingress.hosts[0].host=a --set server.ingress.hosts[0].paths[0].path=/
 }
 
-@test "Schema: autoscaling.minReplicas accepts '-' and integers only" {
-  schema_accepts --set server.autoscaling.minReplicas=-
+@test "Schema: autoscaling.minReplicas accepts integers and null only" {
+  schema_accepts --set server.autoscaling.minReplicas=null
+  schema_accepts --set server.autoscaling.minReplicas=0
+  schema_rejects "at '/server/autoscaling/minReplicas'" --set server.autoscaling.minReplicas=-
   schema_rejects "at '/server/autoscaling/minReplicas'" --set server.autoscaling.minReplicas=auto
 }
 
