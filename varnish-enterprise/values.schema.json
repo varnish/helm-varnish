@@ -530,18 +530,14 @@
                 "description": "The path of the UNIX domain socket to listen to. Required unless `server.extraListens[].port` is set. Only applicable for UNIX domain sockets. A listen with a path gets no container port.\n"
               },
               "user": {
-                "type": [
-                  "string",
-                  "integer"
-                ],
-                "description": "The user owning the UNIX domain socket. Only applicable for UNIX domain sockets.\n"
+                "type": "string",
+                "minLength": 1,
+                "description": "The name of the user owning the UNIX domain socket. varnishd only accepts names, not numeric IDs. Only applicable for UNIX domain sockets.\n"
               },
               "group": {
-                "type": [
-                  "string",
-                  "integer"
-                ],
-                "description": "The group owning the UNIX domain socket. Only applicable for UNIX domain sockets.\n"
+                "type": "string",
+                "minLength": 1,
+                "description": "The name of the group owning the UNIX domain socket. varnishd only accepts names, not numeric IDs. Only applicable for UNIX domain sockets.\n"
               },
               "mode": {
                 "type": "string",

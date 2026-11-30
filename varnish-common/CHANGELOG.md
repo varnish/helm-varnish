@@ -64,6 +64,7 @@ Values are now validated against `values.schema.json`, and unknown keys are reje
 - `null` is rejected in `server.vcls.routes[].name`, `server.vcls.routes[].hostnames`, `server.ingress.hosts[].paths` and `extraManifests[].checksum`. Leave the key out instead.
 - (Enterprise) `server.licenseSecret` defaults to `""` instead of null.
 - (Enterprise) `server.mse4.persistence.accessModes` and `server.agent.persistence.accessModes` need at least one of `ReadWriteOnce`, `ReadOnlyMany`, `ReadWriteMany` or `ReadWriteOncePod`. The API server rejected a PersistentVolumeClaim without access modes.
+- `server.extraListens[].user` and `group` only accept names. varnishd does not accept numeric IDs, and the Pod failed to start.
 
 ### Fixed
 

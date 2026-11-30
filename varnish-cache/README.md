@@ -636,15 +636,15 @@ The path of the UNIX domain socket to listen to. Required unless `server.extraLi
 
 **server.extraListens[].user**
 
-- Type: string or number
+- Type: string
 
-The user owning the UNIX domain socket. Only applicable for UNIX domain sockets.
+The name of the user owning the UNIX domain socket. varnishd only accepts names, not numeric IDs. Only applicable for UNIX domain sockets.
 
 **server.extraListens[].group**
 
-- Type: string or number
+- Type: string
 
-The group owning the UNIX domain socket. Only applicable for UNIX domain sockets.
+The name of the group owning the UNIX domain socket. varnishd only accepts names, not numeric IDs. Only applicable for UNIX domain sockets.
 
 **server.extraListens[].mode**
 

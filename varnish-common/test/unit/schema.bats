@@ -170,10 +170,15 @@ EOT
   schema_rejects "at '/server/extraListens/0'" --set server.extraListens[0].port=8088
 }
 
-@test "Schema: extraListens user and group accept numeric ids" {
+@test "Schema: extraListens user and group are names" {
   schema_accepts --set 'server.extraListens[0].name=sock' --set 'server.extraListens[0].path=/tmp/a.sock' \
-    --set 'server.extraListens[0].user=1000' --set 'server.extraListens[0].group=1000' --set 'server.extraListens[0].mode=0700'
-  [[ "$output" == *"sock=/tmp/a.sock,user=1000,group=1000,mode=0700"* ]]
+    --set 'server.extraListens[0].user=www' --set 'server.extraListens[0].group=www' --set 'server.extraListens[0].mode=0700'
+  [[ "$output" == *"sock=/tmp/a.sock,user=www,group=www,mode=0700"* ]]
+  # varnishd resolves names only: a numeric id fails at startup
+  schema_rejects "at '/server/extraListens/0/user'" --set 'server.extraListens[0].name=sock' \
+    --set 'server.extraListens[0].path=/tmp/a.sock' --set 'server.extraListens[0].user=1000'
+  schema_rejects "at '/server/extraListens/0/group'" --set 'server.extraListens[0].name=sock' \
+    --set 'server.extraListens[0].path=/tmp/a.sock' --set 'server.extraListens[0].group=1000'
 }
 
 @test "Schema: accepts fractional seconds" {
