@@ -61,15 +61,23 @@ spec:
   {{- if not .targetPort }}
   {{ fail "Target port must be set in extraServices: 'server.service.extraServices[].targetPort'" }}
   {{- end }}
+  {{- /* a numeric targetPort is printed as a number, a port name quoted (a name like "on" would be read as a boolean) */}}
+  {{- $targetPort := toString .targetPort }}
+  {{- if not (regexMatch "^[0-9]+$" $targetPort) }}
+  {{- $targetPort = quote $targetPort }}
+  {{- end }}
     - name: extra-{{ .name }}
       {{- if and (eq $serviceType "ClusterIP") (eq $serviceClusterIP "None") }}
+      {{- if not (regexMatch "^[0-9]+$" (toString .targetPort)) }}
+      {{ fail "A headless Service needs a numeric target port, used as the port: 'server.service.extraServices[].targetPort'" }}
+      {{- end }}
       port: {{ .targetPort }}
       {{- else if not .port }}
       {{ fail "Port must be set in extraServices: 'server.service.extraServices[].port'" }}
       {{- else }}
       port: {{ .port }}
       {{- end }}
-      targetPort: {{ .targetPort }}
+      targetPort: {{ $targetPort }}
       {{- if and .nodePort (eq $serviceType "NodePort") }}
       nodePort: {{ .nodePort }}
       {{- end }}
