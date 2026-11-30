@@ -591,7 +591,10 @@
               "boolean",
               "array",
               "null"
-            ]
+            ],
+            "items": {
+              "type": "string"
+            }
           },
           "default": {},
           "description": "Sets Varnish Cache parameters (the `-p` argument of varnishd). Parameter names are converted from camelCase to snake_case, and arrays are joined with a comma. Parameters are passed in alphabetical order of their snake_case names, so `thread_pool_max` comes before `thread_pool_min`. Setting the same parameter twice with different spellings (e.g., `threadPoolMin` and `thread_pool_min`) fails rendering.\n",

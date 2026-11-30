@@ -530,3 +530,9 @@ EOT
   [[ "$output" == *"workspace_client=64k"* ]]
   [[ "$output" != *"default_ttl"* ]]
 }
+
+@test "Schema: parameter arrays only take strings" {
+  schema_accepts --set 'server.parameters.feature={+http2,+esi_ignore_https}'
+  [[ "$output" == *"feature=+http2,+esi_ignore_https"* ]]
+  schema_rejects "at '/server/parameters/feature/0'" --set-json 'server.parameters.feature=[1]'
+}
