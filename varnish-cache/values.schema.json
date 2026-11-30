@@ -8,15 +8,13 @@
     "objectOrTemplate": {
       "type": [
         "object",
-        "string",
-        "null"
+        "string"
       ]
     },
     "arrayOrTemplate": {
       "type": [
         "array",
-        "string",
-        "null"
+        "string"
       ],
       "items": {
         "type": "object"
@@ -39,8 +37,7 @@
     "extraArgs": {
       "type": [
         "array",
-        "string",
-        "null"
+        "string"
       ],
       "items": {
         "type": [
@@ -188,10 +185,7 @@
       "type": "object",
       "properties": {
         "imagePullSecrets": {
-          "type": [
-            "array",
-            "null"
-          ],
+          "type": "array",
           "items": {
             "type": "object",
             "properties": {
@@ -636,10 +630,7 @@
           "description": "Per-domain VCL routing (multi-tenant) and shared VCL files. When `server.vcls.routes` is set, the chart generates a routing VCL and a cmdfile from these settings, superseding `server.vclConfig`. `server.vcls.includes` works with or without routes.\n",
           "properties": {
             "routes": {
-              "type": [
-                "array",
-                "null"
-              ],
+              "type": "array",
               "default": [],
               "description": "Per-domain VCL routing. When set, the chart generates a routing VCL and a cmdfile that load each route as a separate VCL and select it based on the Host header, superseding `server.vclConfig` (which must not be set). Each route must set `vclContent`, and can set `name` (defaults to the first hostname, prefixed with `route_` if it does not start with a letter) and `hostnames`. As it is used as a VCL label, `name` must start with a letter. A route without hostnames is a catch-all and must be the last one.\n",
               "items": {
@@ -1545,10 +1536,7 @@
       }
     },
     "extraManifests": {
-      "type": [
-        "array",
-        "null"
-      ],
+      "type": "array",
       "default": [],
       "description": "An array of objects to attach Kubernetes manifests to the workload.\n",
       "items": {

@@ -100,3 +100,8 @@ load _helpers
 @test "Schema: rejects the removed server.mse4.persistence.mountPath" {
   schema_rejects "additional properties 'mountPath' not allowed" --set server.mse4.persistence.mountPath=/data1/mse4
 }
+
+@test "Schema: null still unsets agent keys with a non-null default" {
+  schema_accepts --set server.agent.enabled=true --set server.agent.extraArgs=null \
+    --set server.agent.autoRemove.vcli.passwordFrom=null
+}

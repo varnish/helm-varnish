@@ -465,3 +465,8 @@ EOT
   schema_rejects "at '/extraManifests/0/checksum'" \
     --set 'extraManifests[0].data.kind=ConfigMap' --set 'extraManifests[0].checksum=null'
 }
+
+@test "Schema: null still unsets keys with a non-null default" {
+  schema_accepts --set global.imagePullSecrets=null --set extraManifests=null --set server.vcls.routes=null \
+    --set server.varnishncsa.extraArgs=null --set server.extraVolumes=null --set server.resources=null
+}
