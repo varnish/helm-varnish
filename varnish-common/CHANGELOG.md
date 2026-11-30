@@ -75,6 +75,7 @@ Values are now validated against `values.schema.json`, and unknown keys are reje
 - (Enterprise) `cluster.primaries` and `cluster.fallback` only accept integers or null. A quoted number, `--set-string` or `""` is rejected; unset them with null or by leaving them out.
 - `server.pdb.minAvailable` and `server.pdb.maxUnavailable` default to null instead of `""`, and only accept an integer, a percentage from `0%` to `100%`, or null. Replace `""` with null, and quoted numbers with numbers.
 - An empty string is rejected in `server.startupProbe`, `server.readinessProbe` and `server.livenessProbe` and their `httpGet`. Replace `--set server.<probe>=` with `--set server.<probe>=false` to disable a probe, and `--set server.<probe>.httpGet=` with `--set-json 'server.<probe>.httpGet={}'` (or `--set server.<probe>.httpGet.path=/`) to use `httpGet`.
+- `server.varnishncsa.extraArgs` only accepts an array. The string form was split on spaces, which broke quoted arguments; write `["-F", "%h %r"]` instead of `-F '%h %r'`.
 
 ### Fixed
 

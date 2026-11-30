@@ -1689,7 +1689,7 @@ Enables HTTP request logging via [varnishncsa][varnishncsa].
 
 **server.varnishncsa.extraArgs**
 
-- Type: string or array of strings
+- Type: array of strings
 
 Sets the extra arguments to varnishncsa. Without `-b` or `-c`, varnishncsa logs client requests.
 

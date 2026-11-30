@@ -562,15 +562,8 @@ Declares the Varnish NCSA container
   {{- include "varnish-common.resources" (merge (dict "section" "server.varnishncsa") .) | nindent 2 }}
   command: ["/usr/bin/varnishncsa"]
   {{- $ncsaArgs := list }}
-  {{- if eq (kindOf .Values.server.varnishncsa.extraArgs) "string" }}
-    {{- $extra := .Values.server.varnishncsa.extraArgs | trim }}
-    {{- if $extra }}
-      {{- $ncsaArgs = concat $ncsaArgs (regexSplit "\\s+" $extra -1) }}
-    {{- end }}
-  {{- else if .Values.server.varnishncsa.extraArgs }}
-    {{- range .Values.server.varnishncsa.extraArgs }}
-      {{- $ncsaArgs = append $ncsaArgs (include "varnish-common.intString" .) }}
-    {{- end }}
+  {{- range .Values.server.varnishncsa.extraArgs }}
+    {{- $ncsaArgs = append $ncsaArgs (include "varnish-common.intString" .) }}
   {{- end }}
   {{- if $ncsaArgs }}
   args: {{- toYaml $ncsaArgs | nindent 4 }}

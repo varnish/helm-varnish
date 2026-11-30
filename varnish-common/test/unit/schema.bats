@@ -549,3 +549,9 @@ EOT
   [[ "$output" == *"feature=+http2,+esi_ignore_https"* ]]
   schema_rejects "at '/server/parameters/feature/0'" --set-json 'server.parameters.feature=[1]'
 }
+
+@test "Schema: varnishncsa extraArgs is an array" {
+  schema_rejects "at '/server/varnishncsa/extraArgs'" --set server.varnishncsa.extraArgs=--help
+  schema_accepts --set-json 'server.varnishncsa.extraArgs=["-F", "%h %r"]'
+  [[ "$output" == *"- '%h %r'"* ]]
+}

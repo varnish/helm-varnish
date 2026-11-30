@@ -66,8 +66,8 @@ definitions:
     x-type-label: object
     type: object
   extraArgs:
-    x-type-label: string or array of strings
-    type: [array, string]
+    x-type-label: array of strings
+    type: array
     items:
       type: [string, number, boolean]
   port:

@@ -4698,27 +4698,6 @@ release-namespace: {{ .Release.Namespace }}
     [ "${actual}" == '["-F","%h %r","-t","3"]' ]
 }
 
-@test "${kind}/varnishncsa/extraArgs: can be configured as string" {
-    cd "$(chart_dir)"
-
-    local object=$((helm template \
-        --set "server.kind=${kind}" \
-        --set 'server.varnishncsa.extraArgs=--help' \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) |
-        tee -a /dev/stderr)
-
-    local actual=$(echo "$object" |
-        yq -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-ncsa") |
-            .args' |
-            jq -r -c 'index(["--help"])' |
-            tee -a /dev/stderr)
-
-    [ "${actual}" != 'null' ]
-}
-
 @test "${kind}/varnishncsa: no -n" {
     cd "$(chart_dir)"
 

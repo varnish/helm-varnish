@@ -1026,7 +1026,7 @@ server:
 
     # Sets the extra arguments to varnishncsa. Without `-b` or `-c`, varnishncsa logs
     # client requests.
-    # Type: string or array of strings
+    # Type: array of strings
     extraArgs: []
 
     # Sets additional environment variables for the varnishncsa container. Can be set as
