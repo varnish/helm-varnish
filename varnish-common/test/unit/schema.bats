@@ -134,14 +134,21 @@ EOT
   [[ "$output" != *'e+07'* ]]
 }
 
-@test "Schema: rejects out-of-range string ports" {
-  schema_rejects "at '/server/http/port'" --set-string server.http.port=65536
-  schema_rejects "at '/server/http/port'" --set-string server.http.port=99999
+@test "Schema: rejects out-of-range ports" {
+  schema_rejects "at '/server/http/port'" --set server.http.port=65536
+  schema_rejects "at '/server/http/port'" --set server.http.port=0
+  schema_rejects "at '/server/service/http/nodePort'" --set server.service.http.nodePort=0
 }
 
-@test "Schema: accepts in-range string ports" {
-  schema_accepts --set-string server.http.port=65535
-  schema_accepts --set-string server.http.port=0
+@test "Schema: accepts in-range ports" {
+  schema_accepts --set server.http.port=65535
+  schema_accepts --set server.http.port=1
+}
+
+@test "Schema: rejects string ports" {
+  schema_rejects "at '/server/http/port'" --set-string server.http.port=8080
+  # leading zeros: containerPort 0010 would be read as octal 8, while varnishd binds 10
+  schema_rejects "at '/server/http/port'" --set server.http.port=0010
 }
 
 @test "Schema: accepts null on keys without a default" {
@@ -156,14 +163,14 @@ EOT
   schema_accepts -f "${values}"
 }
 
-@test "Schema: accepts a quoted port" {
+@test "Schema: rejects a quoted port" {
   local values="${BATS_TEST_TMPDIR}/values.yaml"
   cat > "${values}" <<EOT
 server:
   http:
     port: "8080"
 EOT
-  schema_accepts -f "${values}"
+  schema_rejects "at '/server/http/port'" -f "${values}"
 }
 
 @test "Schema: extraListens items need a name" {
@@ -355,11 +362,12 @@ EOT
     --set 'server.service.extraServices[0].port=8088'
   schema_rejects "at '/server/service/extraServices/0/targetPort'" \
     --set 'server.service.extraServices[0].name=proxy' --set 'server.service.extraServices[0].targetPort=Extra_Proxy'
-  # an all-digit string is a port number, not a name, so the port range applies
+  # an all-digit string is neither a port number nor a name
   schema_rejects "at '/server/service/extraServices/0/targetPort'" \
-    --set 'server.service.extraServices[0].name=proxy' --set-string 'server.service.extraServices[0].targetPort=65536' \
+    --set 'server.service.extraServices[0].name=proxy' --set-string 'server.service.extraServices[0].targetPort=8088' \
     --set 'server.service.extraServices[0].port=8088'
-  schema_accepts --set 'server.service.extraServices[0].name=proxy' --set-string 'server.service.extraServices[0].targetPort=8088' \
+  schema_rejects "at '/server/service/extraServices/0/targetPort'" \
+    --set 'server.service.extraServices[0].name=proxy' --set 'server.service.extraServices[0].targetPort=65536' \
     --set 'server.service.extraServices[0].port=8088'
 }
 
