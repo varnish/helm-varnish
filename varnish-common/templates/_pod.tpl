@@ -129,7 +129,7 @@ the delay: the sleep, the mempool wait after draining, or shutdown_delay.
   {{- end }}
 {{- end }}
 {{- if include "varnish-common.isSet" $grace }}
-terminationGracePeriodSeconds: {{ $grace }}
+terminationGracePeriodSeconds: {{ include "varnish-common.intString" $grace }}
 {{- end }}
 {{- end }}
 
@@ -329,7 +329,7 @@ Composing the $varnishArgs list or arguments
   {{- if eq $pTp "slice" }}
     {{- $varnishArgs = concat $varnishArgs (list "-p" (print $pKey "=" (join "," $pValue))) }}
   {{- else }}
-    {{- $varnishArgs = concat $varnishArgs (list "-p" (print $pKey "=" (toString $pValue))) }}
+    {{- $varnishArgs = concat $varnishArgs (list "-p" (print $pKey "=" (include "varnish-common.intString" $pValue))) }}
   {{- end }}
 {{- end -}}
 {{/*
@@ -530,7 +530,7 @@ Composing the $varnishArgs list or arguments
   lifecycle:
     preStop:
       exec:
-        command: ["/bin/sleep", {{ .Values.server.delayedShutdown.sleep.seconds | quote }}]
+        command: ["/bin/sleep", {{ include "varnish-common.intString" .Values.server.delayedShutdown.sleep.seconds | quote }}]
   {{- else if eq .Values.server.delayedShutdown.method "mempool" }}
   lifecycle:
     preStop:
@@ -542,9 +542,9 @@ Composing the $varnishArgs list or arguments
           set -e
           while [ "$(varnishstat -1 | awk '/MEMPOOL.sess[0-9]+.live/ { a+=$2 } END { print a }')" -ne 0 ]; do
             echo >&2 "Waiting for Varnish to drain connections..."
-            sleep {{ .Values.server.delayedShutdown.mempool.pollSeconds }}
+            sleep {{ include "varnish-common.intString" .Values.server.delayedShutdown.mempool.pollSeconds }}
           done
-          sleep {{ .Values.server.delayedShutdown.mempool.waitSeconds }}
+          sleep {{ include "varnish-common.intString" .Values.server.delayedShutdown.mempool.waitSeconds }}
   {{- end }}
 {{- end }}
 
@@ -567,7 +567,7 @@ Declares the Varnish NCSA container
     {{- end }}
   {{- else if .Values.server.varnishncsa.extraArgs }}
     {{- range .Values.server.varnishncsa.extraArgs }}
-      {{- $ncsaArgs = append $ncsaArgs (toString .) }}
+      {{- $ncsaArgs = append $ncsaArgs (include "varnish-common.intString" .) }}
     {{- end }}
   {{- end }}
   {{- if $ncsaArgs }}
@@ -654,10 +654,10 @@ Declares the Varnish Controller Agent container
     {{- include "varnish-common.toEnv" (merge (dict "envs" .Values.server.agent.extraEnvs) .) | nindent 4 }}
   {{- include "varnish-common.resources" (merge (dict "section" "server.agent") .) | nindent 2 }}
   command: ["/usr/bin/varnish-controller-agent"]
-  {{- if and .Values.server.agent.extraArgs (not (empty .Values.server.agent.extraArgs)) }}
+  {{- if .Values.server.agent.extraArgs }}
   {{- $agentArgs := list }}
   {{- range .Values.server.agent.extraArgs }}
-    {{- $agentArgs = append $agentArgs (toString .) }}
+    {{- $agentArgs = append $agentArgs (include "varnish-common.intString" .) }}
   {{- end }}
   args: {{- toYaml $agentArgs | nindent 4 }}
   {{- end }}

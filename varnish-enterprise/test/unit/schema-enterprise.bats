@@ -123,3 +123,10 @@ load _helpers
     schema_accepts --set "${p}.accessModes={ReadWriteMany}"
   done
 }
+
+@test "Schema: agent extraArgs numbers from values files render as integers" {
+  local values="${BATS_TEST_TMPDIR}/values.yaml"
+  printf 'server:\n  agent:\n    enabled: true\n    extraArgs: ["-n", 1000000]\n' > "${values}"
+  schema_accepts -f "${values}"
+  [[ "$output" == *'- "1000000"'* ]]
+}

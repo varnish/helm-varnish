@@ -194,7 +194,7 @@ Sets extra envs from either an array, an object, or a string.
 {{- else if eq $tp "map" }}
 {{- range $k, $v := .envs }}
 - name: {{ $k | quote }}
-  value: {{ $v | quote }}
+  value: {{ include "varnish-common.intString" $v | quote }}
 {{- end }}
 {{- else if eq $tp "slice" }}
 {{- .envs | toYaml }}

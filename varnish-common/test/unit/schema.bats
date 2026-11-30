@@ -486,3 +486,29 @@ EOT
     --set server.delayedShutdown.mempool.pollSeconds=0.5 --set-string server.delayedShutdown.mempool.waitSeconds=5
   [[ "$output" == *"sleep 0.5"* ]]
 }
+
+@test "Schema: large integers from values files are not rendered in scientific notation" {
+  local values="${BATS_TEST_TMPDIR}/values.yaml"
+  cat > "${values}" <<EOT
+server:
+  terminationGracePeriodSeconds: 2000000
+  delayedShutdown:
+    method: mempool
+    mempool:
+      pollSeconds: 1000000
+      waitSeconds: 1000000
+  parameters:
+    workspaceClient: 1000000
+  extraEnvs:
+    BIG: 1000000
+  varnishncsa:
+    extraArgs: ["-L", 1000000]
+EOT
+  schema_accepts -f "${values}"
+  [[ "$output" == *"terminationGracePeriodSeconds: 2000000"* ]]
+  [[ "$output" == *"sleep 1000000"* ]]
+  [[ "$output" == *"workspace_client=1000000"* ]]
+  [[ "$output" == *'value: "1000000"'* ]]
+  [[ "$output" == *'- "1000000"'* ]]
+  [[ "$output" != *"e+06"* ]]
+}
