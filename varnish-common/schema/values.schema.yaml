@@ -789,13 +789,16 @@ properties:
                   Sets the extra annotations for the PersistentVolumeClaim for MSE4. Can be set as an object or a template string.
 
               accessModes:
-                type: [array, "null"]
+                type: array
                 items:
                   type: string
+                  enum: [ReadWriteOnce, ReadOnlyMany, ReadWriteMany, ReadWriteOncePod]
+                minItems: 1
+                uniqueItems: true
                 x-type-label: array of strings
                 default: [ReadWriteOnce]
                 description: |
-                  Sets the storage access modes for the PersistentVolumeClaim for MSE4.
+                  Sets the storage access modes for the PersistentVolumeClaim for MSE4. At least one of `ReadWriteOnce`, `ReadOnlyMany`, `ReadWriteMany` or `ReadWriteOncePod`.
 
               storageClassName:
                 type: string
@@ -1926,13 +1929,16 @@ properties:
                   Sets the extra annotations for the PersistentVolumeClaim for Varnish Controller Agent. Can be set as an object or a template string.
 
               accessModes:
-                type: [array, "null"]
+                type: array
                 x-type-label: array of strings
                 items:
                   type: string
+                  enum: [ReadWriteOnce, ReadOnlyMany, ReadWriteMany, ReadWriteOncePod]
+                minItems: 1
+                uniqueItems: true
                 default: [ReadWriteOnce]
                 description: |
-                  Sets the storage access modes for the PersistentVolumeClaim for Varnish Controller Agent.
+                  Sets the storage access modes for the PersistentVolumeClaim for Varnish Controller Agent. At least one of `ReadWriteOnce`, `ReadOnlyMany`, `ReadWriteMany` or `ReadWriteOncePod`.
 
               storageClassName:
                 type: string

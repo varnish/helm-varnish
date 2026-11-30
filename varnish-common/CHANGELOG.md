@@ -63,6 +63,7 @@ Values are now validated against `values.schema.json`, and unknown keys are reje
 - `null` items are rejected in `server.networkPolicy.extraIngress`, `server.networkPolicy.extraEgress` and `server.ingress.tls`. A null rule most likely allowed all traffic, and a null TLS item failed rendering.
 - `null` is rejected in `server.vcls.routes[].name`, `server.vcls.routes[].hostnames`, `server.ingress.hosts[].paths` and `extraManifests[].checksum`. Leave the key out instead.
 - (Enterprise) `server.licenseSecret` defaults to `""` instead of null.
+- (Enterprise) `server.mse4.persistence.accessModes` and `server.agent.persistence.accessModes` need at least one of `ReadWriteOnce`, `ReadOnlyMany`, `ReadWriteMany` or `ReadWriteOncePod`. The API server rejected a PersistentVolumeClaim without access modes.
 
 ### Fixed
 

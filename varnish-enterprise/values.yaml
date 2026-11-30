@@ -523,7 +523,8 @@ server:
       # Type: object or template string
       annotations: {}
 
-      # Sets the storage access modes for the PersistentVolumeClaim for MSE4.
+      # Sets the storage access modes for the PersistentVolumeClaim for MSE4. At least one
+      # of `ReadWriteOnce`, `ReadOnlyMany`, `ReadWriteMany` or `ReadWriteOncePod`.
       # Type: array of strings
       accessModes:
         - "ReadWriteOnce"
@@ -1421,7 +1422,8 @@ server:
       annotations: {}
 
       # Sets the storage access modes for the PersistentVolumeClaim for Varnish Controller
-      # Agent.
+      # Agent. At least one of `ReadWriteOnce`, `ReadOnlyMany`, `ReadWriteMany` or
+      # `ReadWriteOncePod`.
       # Type: array of strings
       accessModes:
         - "ReadWriteOnce"

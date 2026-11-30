@@ -111,3 +111,12 @@ load _helpers
   [[ "$output" != *"varnish-license-volume"* ]]
   schema_rejects "at '/server/licenseSecret'" --set server.licenseSecret=true
 }
+
+@test "Schema: persistence accessModes need at least one valid mode" {
+  local p
+  for p in server.mse4.persistence server.agent.persistence; do
+    schema_rejects "at '/${p//.//}/accessModes'" --set-json "${p}.accessModes=[]"
+    schema_rejects "at '/${p//.//}/accessModes/0'" --set "${p}.accessModes={ReadWriteonce}"
+    schema_accepts --set "${p}.accessModes={ReadWriteMany}"
+  done
+}

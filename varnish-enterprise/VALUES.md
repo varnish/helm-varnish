@@ -683,7 +683,7 @@ Sets the extra annotations for the PersistentVolumeClaim for MSE4. Can be set as
 - Type: array of strings
 - Default: `["ReadWriteOnce"]`
 
-Sets the storage access modes for the PersistentVolumeClaim for MSE4.
+Sets the storage access modes for the PersistentVolumeClaim for MSE4. At least one of `ReadWriteOnce`, `ReadOnlyMany`, `ReadWriteMany` or `ReadWriteOncePod`.
 
 **server.mse4.persistence.storageClassName**
 
@@ -1905,7 +1905,7 @@ Sets the extra annotations for the PersistentVolumeClaim for Varnish Controller 
 - Type: array of strings
 - Default: `["ReadWriteOnce"]`
 
-Sets the storage access modes for the PersistentVolumeClaim for Varnish Controller Agent.
+Sets the storage access modes for the PersistentVolumeClaim for Varnish Controller Agent. At least one of `ReadWriteOnce`, `ReadOnlyMany`, `ReadWriteMany` or `ReadWriteOncePod`.
 
 **server.agent.persistence.storageClassName**
 
