@@ -1132,6 +1132,7 @@ properties:
             x-type-label: string or number
             anyOf:
               - type: integer
+                minimum: 0
               - type: string
                 pattern: "^([0-9]+%?)?$"
             default: ""
@@ -1144,6 +1145,7 @@ properties:
             x-type-label: string or number
             anyOf:
               - type: integer
+                minimum: 0
               - type: string
                 pattern: "^([0-9]+%?)?$"
             default: ""

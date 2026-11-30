@@ -891,7 +891,8 @@
             "minAvailable": {
               "anyOf": [
                 {
-                  "type": "integer"
+                  "type": "integer",
+                  "minimum": 0
                 },
                 {
                   "type": "string",
@@ -904,7 +905,8 @@
             "maxUnavailable": {
               "anyOf": [
                 {
-                  "type": "integer"
+                  "type": "integer",
+                  "minimum": 0
                 },
                 {
                   "type": "string",

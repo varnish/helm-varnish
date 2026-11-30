@@ -69,6 +69,7 @@ Values are now validated against `values.schema.json`, and unknown keys are reje
 - `server.delayedShutdown.sleep.seconds`, `mempool.pollSeconds`, `mempool.waitSeconds` and (Enterprise) `shutdownDelay.seconds` only accept non-negative numbers, or strings holding one (`"0.5"`). Write `90` instead of `90s`.
 - An object value in the object form of `server.extraEnvs` (and the other `extraEnvs`) must be `{valueFrom: ...}`, and is rendered as a `valueFrom` variable. Before, it was rendered as text (`map[valueFrom:...]`).
 - Array values in `server.parameters` only accept strings.
+- `server.pdb.minAvailable` and `maxUnavailable` reject negative numbers, and rendering fails when both are set, which the API server rejects.
 
 ### Fixed
 
@@ -82,3 +83,4 @@ Values are now validated against `values.schema.json`, and unknown keys are reje
 - A null `exec`, `grpc` or `tcpSocket` in `server.startupProbe`, `server.readinessProbe` or `server.livenessProbe` is treated as unset, so a values file can drop a handler set by another one. Before, the probe was rendered as given, with the null handler.
 - Numbers of 1000000 or more from values files are rendered as integers instead of in scientific notation (`1e+06`), which varnishd rejected. This applies to `server.parameters`, the object form of the `extraEnvs` keys, `server.varnishncsa.extraArgs`, (Enterprise) `server.agent.extraArgs`, `server.delayedShutdown` and `server.terminationGracePeriodSeconds`.
 - `null` in `server.parameters` leaves the parameter out, so a later values file can unset a parameter set by an earlier one. Before, the schema rejected it.
+- `server.pdb.maxUnavailable: 0` and `server.pdb.minAvailable: 0` are rendered. Before, `minAvailable: 0` was dropped, and `maxUnavailable: 0` alone failed rendering.
