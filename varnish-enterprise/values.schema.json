@@ -2069,10 +2069,6 @@
               "minimum": 1
             },
             {
-              "type": "string",
-              "pattern": "^([0-9]*[1-9][0-9]*)?$"
-            },
-            {
               "type": "null"
             }
           ],
@@ -2084,10 +2080,6 @@
             {
               "type": "integer",
               "minimum": 0
-            },
-            {
-              "type": "string",
-              "pattern": "^[0-9]*$"
             },
             {
               "type": "null"

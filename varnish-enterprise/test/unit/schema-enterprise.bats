@@ -31,8 +31,12 @@ load _helpers
   schema_rejects "additional properties 'primary' not allowed" --set cluster.primary=1
 }
 
-@test "Schema: accepts digit-string cluster.primaries" {
-  schema_accepts --set cluster.enabled=true --set-string cluster.primaries=2
+@test "Schema: cluster.primaries and fallback are integers or null" {
+  schema_accepts --set cluster.enabled=true --set cluster.primaries=2 --set cluster.fallback=0
+  schema_accepts --set cluster.enabled=true --set cluster.primaries=null --set cluster.fallback=null
+  schema_rejects "at '/cluster/primaries'" --set cluster.enabled=true --set-string cluster.primaries=2
+  schema_rejects "at '/cluster/primaries'" --set cluster.enabled=true --set cluster.primaries=
+  schema_rejects "at '/cluster/fallback'" --set cluster.enabled=true --set-string cluster.fallback=1
 }
 
 @test "Schema: rejects invalid cluster values" {
