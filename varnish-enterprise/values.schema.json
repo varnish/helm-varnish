@@ -386,11 +386,8 @@
           "description": "Specifies the type of workload to deploy Varnish Enterprise server. The value can be one of `Deployment`, `DaemonSet`, or `StatefulSet` depending on usage scenarios.\n"
         },
         "licenseSecret": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "default": null,
+          "type": "string",
+          "default": "",
           "description": "Sets the secret for using a varnish-enterprise.lic file. See [Varnish Enterprise installation](https://docs.varnish-software.com/varnish-helm/varnish-enterprise/installation/).\n"
         },
         "strategy": {

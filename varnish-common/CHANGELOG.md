@@ -62,6 +62,7 @@ Values are now validated against `values.schema.json`, and unknown keys are reje
 - The varnishncsa and OTEL containers no longer mount the `<release>-config-shared` volume at `/etc/varnish/shared`. It now holds the varnishd secret, which they don't need; add it back with `server.varnishncsa.extraVolumeMounts` if your setup reads that directory.
 - `null` items are rejected in `server.networkPolicy.extraIngress`, `server.networkPolicy.extraEgress` and `server.ingress.tls`. A null rule most likely allowed all traffic, and a null TLS item failed rendering.
 - `null` is rejected in `server.vcls.routes[].name`, `server.vcls.routes[].hostnames`, `server.ingress.hosts[].paths` and `extraManifests[].checksum`. Leave the key out instead.
+- (Enterprise) `server.licenseSecret` defaults to `""` instead of null.
 
 ### Fixed
 

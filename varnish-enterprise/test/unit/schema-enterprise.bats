@@ -105,3 +105,9 @@ load _helpers
   schema_accepts --set server.agent.enabled=true --set server.agent.extraArgs=null \
     --set server.agent.autoRemove.vcli.passwordFrom=null
 }
+
+@test "Schema: licenseSecret is a string, null unsets it" {
+  schema_accepts --set server.licenseSecret=null
+  [[ "$output" != *"varnish-license-volume"* ]]
+  schema_rejects "at '/server/licenseSecret'" --set server.licenseSecret=true
+}

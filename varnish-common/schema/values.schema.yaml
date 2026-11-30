@@ -398,8 +398,8 @@ properties:
 
       licenseSecret:
         x-flavor: enterprise
-        type: [string, "null"]
-        default: null
+        type: string
+        default: ""
         description: |
           Sets the secret for using a varnish-enterprise.lic file. See [Varnish Enterprise installation](https://docs.varnish-software.com/varnish-helm/varnish-enterprise/installation/).
 

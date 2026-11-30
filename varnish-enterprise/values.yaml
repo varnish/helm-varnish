@@ -215,7 +215,7 @@ server:
   # Sets the secret for using a varnish-enterprise.lic file. See [Varnish Enterprise
   # installation](https://docs.varnish-software.com/varnish-helm/varnish-enterprise/installation/).
   # Type: string
-  licenseSecret: null
+  licenseSecret: ""
 
   # Configures [deployment
   # strategy](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#strategy)
