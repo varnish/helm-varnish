@@ -512,3 +512,12 @@ EOT
   [[ "$output" == *'- "1000000"'* ]]
   [[ "$output" != *"e+06"* ]]
 }
+
+@test "Schema: extraEnvs object values are scalars or valueFrom" {
+  local values="${BATS_TEST_TMPDIR}/values.yaml"
+  printf 'server:\n  extraEnvs:\n    POD:\n      valueFrom:\n        fieldRef:\n          fieldPath: metadata.name\n' > "${values}"
+  schema_accepts -f "${values}"
+  [[ "$output" == *'fieldPath: metadata.name'* ]]
+  [[ "$output" != *'map['* ]]
+  schema_rejects "at '/server/extraEnvs/A'" --set-json 'server.extraEnvs={"A":{"value":"x"}}'
+}

@@ -52,6 +52,16 @@ definitions:
     type: [object, array, string, "null"]
     items:
       type: object
+    # object form: NAME: value, or NAME: {valueFrom: ...}
+    additionalProperties:
+      anyOf:
+        - type: [string, number, boolean]
+        - type: object
+          additionalProperties: false
+          required: [valueFrom]
+          properties:
+            valueFrom:
+              type: object
   k8sObject:
     x-type-label: object
     type: object
@@ -609,7 +619,7 @@ properties:
         x-since:
           enterprise: v1.5.0
         description: |
-          Sets additional environment variables for the {product} container. The value can be set as an object, an array of objects, or a template string.
+          Sets additional environment variables for the {product} container. The value can be set as an object, an array of objects, or a template string. In the object form, a value is either a string, number or boolean, or an object with `valueFrom`. Kubernetes expands `$(VAR)` references only to variables defined earlier, and the object form is sorted by name: use the array form to control the order.
         x-examples:
           - description: "For example, as an object:"
             value:

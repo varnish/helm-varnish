@@ -67,6 +67,7 @@ Values are now validated against `values.schema.json`, and unknown keys are reje
 - `server.extraListens[].user` and `group` only accept names. varnishd does not accept numeric IDs, and the Pod failed to start.
 - (Enterprise) `server.agent.autoRemove.vcli.username` and `password` only accept strings. Quote numeric credentials in values files (`password: "0123"`) or pass them with `--set-string`. A YAML number was rendered differently from what was written (`0123` became `83`).
 - `server.delayedShutdown.sleep.seconds`, `mempool.pollSeconds`, `mempool.waitSeconds` and (Enterprise) `shutdownDelay.seconds` only accept non-negative numbers, or strings holding one (`"0.5"`). Write `90` instead of `90s`.
+- An object value in the object form of `server.extraEnvs` (and the other `extraEnvs`) must be `{valueFrom: ...}`, and is rendered as a `valueFrom` variable. Before, it was rendered as text (`map[valueFrom:...]`).
 
 ### Fixed
 
