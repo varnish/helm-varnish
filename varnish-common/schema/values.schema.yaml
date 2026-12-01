@@ -214,22 +214,22 @@ properties:
               runAsNonRoot: true
 
       annotations:
-        $ref: "#/definitions/objectOrTemplate"
+        type: object
         default: {}
         x-since:
           enterprise: v1.5.0
         description: |
-          Applies extra annotations to the {product} workload (the Deployment, StatefulSet or DaemonSet). The value can be set as either an object or a template string.
+          Applies extra annotations to the {product} workload (the Deployment, StatefulSet or DaemonSet).
 
           To apply annotations on the Pods, use `global.podAnnotations`.
 
       podAnnotations:
-        $ref: "#/definitions/objectOrTemplate"
+        type: object
         default: {}
         x-since:
           enterprise: v1.5.0
         description: |
-          Applies extra annotations to the {product} Pods. The value can be set as either an object or a template string.
+          Applies extra annotations to the {product} Pods.
 
           To apply annotations on the workload, use `global.annotations`.
         x-examples:
@@ -241,22 +241,22 @@ properties:
               prometheus.io/scheme: "http"
 
       labels:
-        $ref: "#/definitions/objectOrTemplate"
+        type: object
         default: {}
         x-since:
           enterprise: v1.5.0
         description: |
-          Applies extra labels to the {product} workload (the Deployment, StatefulSet or DaemonSet). The value can be set as either an object or a template string.
+          Applies extra labels to the {product} workload (the Deployment, StatefulSet or DaemonSet).
 
           To apply labels on the Pods, use `global.podLabels`.
 
       podLabels:
-        $ref: "#/definitions/objectOrTemplate"
+        type: object
         default: {}
         x-since:
           enterprise: v1.5.0
         description: |
-          Applies extra labels to the {product} Pods. The value can be set as either an object or a template string.
+          Applies extra labels to the {product} Pods.
 
           To apply labels on the workload, use `global.labels`.
         x-examples:

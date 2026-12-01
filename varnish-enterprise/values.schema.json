@@ -226,14 +226,14 @@
           ]
         },
         "annotations": {
-          "$ref": "#/definitions/objectOrTemplate",
+          "type": "object",
           "default": {},
-          "description": "Applies extra annotations to the Varnish Enterprise workload (the Deployment, StatefulSet or DaemonSet). The value can be set as either an object or a template string.\n\nTo apply annotations on the Pods, use `global.podAnnotations`.\n"
+          "description": "Applies extra annotations to the Varnish Enterprise workload (the Deployment, StatefulSet or DaemonSet).\n\nTo apply annotations on the Pods, use `global.podAnnotations`.\n"
         },
         "podAnnotations": {
-          "$ref": "#/definitions/objectOrTemplate",
+          "type": "object",
           "default": {},
-          "description": "Applies extra annotations to the Varnish Enterprise Pods. The value can be set as either an object or a template string.\n\nTo apply annotations on the workload, use `global.annotations`.\n",
+          "description": "Applies extra annotations to the Varnish Enterprise Pods.\n\nTo apply annotations on the workload, use `global.annotations`.\n",
           "examples": [
             {
               "prometheus.io/scrape": "true",
@@ -244,14 +244,14 @@
           ]
         },
         "labels": {
-          "$ref": "#/definitions/objectOrTemplate",
+          "type": "object",
           "default": {},
-          "description": "Applies extra labels to the Varnish Enterprise workload (the Deployment, StatefulSet or DaemonSet). The value can be set as either an object or a template string.\n\nTo apply labels on the Pods, use `global.podLabels`.\n"
+          "description": "Applies extra labels to the Varnish Enterprise workload (the Deployment, StatefulSet or DaemonSet).\n\nTo apply labels on the Pods, use `global.podLabels`.\n"
         },
         "podLabels": {
-          "$ref": "#/definitions/objectOrTemplate",
+          "type": "object",
           "default": {},
-          "description": "Applies extra labels to the Varnish Enterprise Pods. The value can be set as either an object or a template string.\n\nTo apply labels on the workload, use `global.labels`.\n",
+          "description": "Applies extra labels to the Varnish Enterprise Pods.\n\nTo apply labels on the workload, use `global.labels`.\n",
           "examples": [
             {
               "varnish-software.com/tier": "edge"

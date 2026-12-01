@@ -64,17 +64,16 @@ global:
     runAsNonRoot: true
 
   # Applies extra annotations to the Varnish Cache workload (the Deployment, StatefulSet
-  # or DaemonSet). The value can be set as either an object or a template string.
+  # or DaemonSet).
   #
   # To apply annotations on the Pods, use `global.podAnnotations`.
-  # Type: object or template string
+  # Type: object
   annotations: {}
 
-  # Applies extra annotations to the Varnish Cache Pods. The value can be set as either an
-  # object or a template string.
+  # Applies extra annotations to the Varnish Cache Pods.
   #
   # To apply annotations on the workload, use `global.annotations`.
-  # Type: object or template string
+  # Type: object
   # Example:
   #   podAnnotations:
   #     prometheus.io/scrape: "true"
@@ -84,17 +83,16 @@ global:
   podAnnotations: {}
 
   # Applies extra labels to the Varnish Cache workload (the Deployment, StatefulSet or
-  # DaemonSet). The value can be set as either an object or a template string.
+  # DaemonSet).
   #
   # To apply labels on the Pods, use `global.podLabels`.
-  # Type: object or template string
+  # Type: object
   labels: {}
 
-  # Applies extra labels to the Varnish Cache Pods. The value can be set as either an
-  # object or a template string.
+  # Applies extra labels to the Varnish Cache Pods.
   #
   # To apply labels on the workload, use `global.labels`.
-  # Type: object or template string
+  # Type: object
   # Example:
   #   podLabels:
   #     varnish-software.com/tier: edge

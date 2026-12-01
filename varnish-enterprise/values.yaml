@@ -64,19 +64,17 @@ global:
     runAsNonRoot: true
 
   # Applies extra annotations to the Varnish Enterprise workload (the Deployment,
-  # StatefulSet or DaemonSet). The value can be set as either an object or a template
-  # string.
+  # StatefulSet or DaemonSet).
   #
   # To apply annotations on the Pods, use `global.podAnnotations`.
-  # Type: object or template string
+  # Type: object
   # Availability: v1.5.0
   annotations: {}
 
-  # Applies extra annotations to the Varnish Enterprise Pods. The value can be set as
-  # either an object or a template string.
+  # Applies extra annotations to the Varnish Enterprise Pods.
   #
   # To apply annotations on the workload, use `global.annotations`.
-  # Type: object or template string
+  # Type: object
   # Availability: v1.5.0
   # Example:
   #   podAnnotations:
@@ -87,18 +85,17 @@ global:
   podAnnotations: {}
 
   # Applies extra labels to the Varnish Enterprise workload (the Deployment, StatefulSet
-  # or DaemonSet). The value can be set as either an object or a template string.
+  # or DaemonSet).
   #
   # To apply labels on the Pods, use `global.podLabels`.
-  # Type: object or template string
+  # Type: object
   # Availability: v1.5.0
   labels: {}
 
-  # Applies extra labels to the Varnish Enterprise Pods. The value can be set as either an
-  # object or a template string.
+  # Applies extra labels to the Varnish Enterprise Pods.
   #
   # To apply labels on the workload, use `global.labels`.
-  # Type: object or template string
+  # Type: object
   # Availability: v1.5.0
   # Example:
   #   podLabels:

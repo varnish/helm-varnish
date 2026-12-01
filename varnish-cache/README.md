@@ -349,17 +349,17 @@ global:
 
 **global.annotations**
 
-- Type: object or template string
+- Type: object
 
-Applies extra annotations to the Varnish Cache workload (the Deployment, StatefulSet or DaemonSet). The value can be set as either an object or a template string.
+Applies extra annotations to the Varnish Cache workload (the Deployment, StatefulSet or DaemonSet).
 
 To apply annotations on the Pods, use `global.podAnnotations`.
 
 **global.podAnnotations**
 
-- Type: object or template string
+- Type: object
 
-Applies extra annotations to the Varnish Cache Pods. The value can be set as either an object or a template string.
+Applies extra annotations to the Varnish Cache Pods.
 
 To apply annotations on the workload, use `global.annotations`.
 
@@ -376,17 +376,17 @@ global:
 
 **global.labels**
 
-- Type: object or template string
+- Type: object
 
-Applies extra labels to the Varnish Cache workload (the Deployment, StatefulSet or DaemonSet). The value can be set as either an object or a template string.
+Applies extra labels to the Varnish Cache workload (the Deployment, StatefulSet or DaemonSet).
 
 To apply labels on the Pods, use `global.podLabels`.
 
 **global.podLabels**
 
-- Type: object or template string
+- Type: object
 
-Applies extra labels to the Varnish Cache Pods. The value can be set as either an object or a template string.
+Applies extra labels to the Varnish Cache Pods.
 
 To apply labels on the workload, use `global.labels`.
 

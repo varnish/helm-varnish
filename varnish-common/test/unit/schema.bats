@@ -293,15 +293,6 @@ EOT
   schema_rejects "at '/global/labels'" --set global.labels[0]=a
 }
 
-@test "Schema: accepts template-string labels" {
-  local values="${BATS_TEST_TMPDIR}/values.yaml"
-  cat > "${values}" <<'EOT'
-global:
-  labels: "foo: {{ .Release.Name }}"
-EOT
-  schema_accepts -f "${values}"
-}
-
 @test "Schema: accepts arbitrary keys in passthrough objects" {
   schema_accepts --set server.resources.ignore-this=1 --set server.securityContext.foo=bar
 }
@@ -566,4 +557,11 @@ EOT
     --set global.resources.requests.memory=1Gi
   [[ "$output" == *"cpu: 1"* ]]
   [[ "$output" == *"memory: 1Gi"* ]]
+}
+
+@test "Schema: global labels and annotations are objects" {
+  local k
+  for k in labels annotations podLabels podAnnotations; do
+    schema_rejects "at '/global/${k}'" --set "global.${k}=a: b"
+  done
 }

@@ -33,8 +33,7 @@ Create the name of the service account to use
 
 {{/*
 Renders `<name>: <map>` for workload and Pod metadata: the defaults merged with
-global.<key> (an object or a template string), global winning. Renders nothing
-when the result is empty.
+global.<key>, global winning. Renders nothing when the result is empty.
 Fails when global.<key> changes a key of "protected": the selector labels, which
 must match the workload's selector, and the checksum annotations, which restart
 the Pods on a configuration change.
@@ -42,9 +41,6 @@ Usage: include "varnish-common.globalMetadata" (dict "context" $ "name" "labels"
 */}}
 {{- define "varnish-common.globalMetadata" }}
 {{- $value := get .context.Values.global .key }}
-{{- if kindIs "string" $value }}
-{{- $value = fromYaml (tpl $value .context) }}
-{{- end }}
 {{- $key := .key }}
 {{- range $k, $v := default dict .protected }}
 {{- if and (hasKey (default dict $value) $k) (ne (toString (get $value $k)) (toString $v)) }}

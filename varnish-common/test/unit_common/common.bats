@@ -101,20 +101,6 @@ teardown() {
     [ "${actual}" == "varnish" ]
 }
 
-@test "${kind}: inherits labels from global as templated string" {
-    cd "$(chart_dir)"
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --set 'global.labels=hello: {{ .Release.Name }}' \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) | tee -a /dev/stderr |
-        yq -r -o=json -I=0 '.metadata.labels.hello' |
-            tee -a /dev/stderr)
-    [ "${actual}" == "release-name" ]
-}
-
 @test "${kind}: inherits annotations from global" {
     cd "$(chart_dir)"
 
@@ -129,20 +115,6 @@ teardown() {
     [ "${actual}" == "varnish" ]
 }
 
-@test "${kind}: inherits annotations from global as templated string" {
-    cd "$(chart_dir)"
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --set 'global.annotations=hello: {{ .Release.Name }}' \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) | tee -a /dev/stderr |
-        yq -r -o=json -I=0 '.metadata.annotations.hello' |
-            tee -a /dev/stderr)
-    [ "${actual}" == "release-name" ]
-}
-
 @test "${kind}: inherits podAnnotations from global" {
     cd "$(chart_dir)"
 
@@ -155,20 +127,6 @@ teardown() {
         yq -r -o=json -I=0 '.spec.template.metadata.annotations.hello' |
             tee -a /dev/stderr)
     [ "${actual}" == "varnish" ]
-}
-
-@test "${kind}: inherits podAnnotations from global as templated string" {
-    cd "$(chart_dir)"
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --set 'global.podAnnotations=hello: {{ .Release.Name }}' \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) | tee -a /dev/stderr |
-        yq -r -o=json -I=0 '.spec.template.metadata.annotations.hello' |
-            tee -a /dev/stderr)
-    [ "${actual}" == "release-name" ]
 }
 
 @test "${kind}: global.labels apply to the workload only" {
@@ -203,29 +161,6 @@ teardown() {
             tee -a /dev/stderr)
 
     [ "${actual}" == '{"app.kubernetes.io/instance":"release-name","app.kubernetes.io/name":"'"${chart}"'","foo":"bar"}' ]
-}
-
-@test "${kind}: inherits podLabels from global as templated string" {
-    cd "$(chart_dir)"
-
-    local labels="
-release-name: {{ .Release.Name }}
-release-namespace: {{ .Release.Namespace }}
-"
-
-    local object=$((helm template \
-        --set "server.kind=${kind}" \
-        --set "global.podLabels=${labels}" \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) |
-        tee -a /dev/stderr)
-
-    local actual=$(echo "$object" |
-        yq -r -o=json -I=0 '.spec.template.metadata.labels' |
-            tee -a /dev/stderr)
-
-    [ "${actual}" == '{"app.kubernetes.io/instance":"release-name","app.kubernetes.io/name":"'"${chart}"'","release-name":"release-name","release-namespace":"default"}' ]
 }
 
 @test "${kind}: global.podAnnotations are merged with the checksum annotations" {
