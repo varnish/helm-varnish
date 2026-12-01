@@ -562,8 +562,8 @@ server:
 
     # Sets the
     # [HorizontalPodAutoscaling](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/)
-    # behavior. The value can be set as either an object or a template string.
-    # Type: object or template string
+    # behavior.
+    # Type: object
     # Availability: v1.1.0
     # Example:
     #   behavior:
@@ -582,21 +582,21 @@ server:
     #           value: 4
     #           periodSeconds: 60
     #       selectPolicy: Max
-    behavior: ""
+    behavior: {}
 
     # Sets the
     # [HorizontalPodAutoscaling](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/)
-    # metrics. The value can be set as either an array or a template string.
-    # Type: array or template string
+    # metrics. Without metrics, Kubernetes scales on an average CPU utilization of 80%.
+    # Type: array of objects
     # Example:
-    #   metrics: |
+    #   metrics:
     #     - type: Resource
     #       resource:
     #         name: cpu
     #         target:
     #           type: Utilization
     #           averageUtilization: 80
-    metrics: ""
+    metrics: []
 
   # An object for configuring
   # [PodDisruptionBudget](https://kubernetes.io/docs/concepts/workloads/pods/disruptions/).

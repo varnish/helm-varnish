@@ -24,22 +24,12 @@ spec:
     name: {{ include "varnish-common.fullname" . }}
   minReplicas: {{ if kindIs "invalid" .Values.server.autoscaling.minReplicas }}{{ .Values.server.replicas }}{{ else }}{{ .Values.server.autoscaling.minReplicas }}{{ end }}
   maxReplicas: {{ .Values.server.autoscaling.maxReplicas }}
-  {{- if not (empty .Values.server.autoscaling.behavior) }}
-  {{- $tp := kindOf .Values.server.autoscaling.behavior }}
+  {{- with .Values.server.autoscaling.behavior }}
   behavior:
-  {{- if eq $tp "string" }}
-    {{- tpl .Values.server.autoscaling.behavior . | trim | nindent 4 }}
-  {{- else }}
-    {{- toYaml .Values.server.autoscaling.behavior | nindent 4 }}
+    {{- toYaml . | nindent 4 }}
   {{- end }}
-  {{- end }}
-  {{- if not (empty .Values.server.autoscaling.metrics) }}
+  {{- with .Values.server.autoscaling.metrics }}
   metrics:
-  {{- $tp := kindOf .Values.server.autoscaling.metrics }}
-  {{- if eq $tp "string" }}
-    {{- tpl .Values.server.autoscaling.metrics . | trim | nindent 4 }}
-  {{- else }}
-    {{- toYaml .Values.server.autoscaling.metrics | nindent 4 }}
-  {{- end }}
+    {{- toYaml . | nindent 4 }}
   {{- end }}
 {{- end }}

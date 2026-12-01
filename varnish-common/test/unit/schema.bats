@@ -369,14 +369,9 @@ EOT
     --set 'server.service.extraServices[0].port=8088'
 }
 
-@test "Schema: accepts a template-string autoscaling.behavior" {
-  local values="${BATS_TEST_TMPDIR}/values.yaml"
-  cat > "${values}" <<'EOT'
-server:
-  autoscaling:
-    behavior: "scaleDown: {}"
-EOT
-  schema_accepts -f "${values}"
+@test "Schema: autoscaling behavior is an object, metrics an array" {
+  schema_rejects "at '/server/autoscaling/behavior'" --set 'server.autoscaling.behavior=scaleDown: {}'
+  schema_rejects "at '/server/autoscaling/metrics'" --set 'server.autoscaling.metrics=- type: Resource'
 }
 
 @test "Schema: rejects unknown varnishncsa keys" {

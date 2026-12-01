@@ -1016,10 +1016,10 @@ Sets the maximum number of replicas to run at most.
 
 **server.autoscaling.behavior**
 
-- Type: object or template string
+- Type: object
 - Availability: v1.1.0
 
-Sets the [HorizontalPodAutoscaling][k8s-hpa] behavior. The value can be set as either an object or a template string.
+Sets the [HorizontalPodAutoscaling][k8s-hpa] behavior.
 
 For example:
 
@@ -1046,16 +1046,16 @@ server:
 
 **server.autoscaling.metrics**
 
-- Type: array or template string
+- Type: array of objects
 
-Sets the [HorizontalPodAutoscaling][k8s-hpa] metrics. The value can be set as either an array or a template string.
+Sets the [HorizontalPodAutoscaling][k8s-hpa] metrics. Without metrics, Kubernetes scales on an average CPU utilization of 80%.
 
 For example:
 
 ```yaml
 server:
   autoscaling:
-    metrics: |
+    metrics:
       - type: Resource
         resource:
           name: cpu

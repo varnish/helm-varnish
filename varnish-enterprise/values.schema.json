@@ -951,9 +951,9 @@
               "description": "Sets the maximum number of replicas to run at most.\n"
             },
             "behavior": {
-              "$ref": "#/definitions/objectOrTemplate",
-              "default": "",
-              "description": "Sets the [HorizontalPodAutoscaling][k8s-hpa] behavior. The value can be set as either an object or a template string.\n",
+              "type": "object",
+              "default": {},
+              "description": "Sets the [HorizontalPodAutoscaling][k8s-hpa] behavior.\n",
               "examples": [
                 {
                   "scaleDown": {
@@ -985,11 +985,25 @@
               ]
             },
             "metrics": {
-              "$ref": "#/definitions/arrayOrTemplate",
-              "default": "",
-              "description": "Sets the [HorizontalPodAutoscaling][k8s-hpa] metrics. The value can be set as either an array or a template string.\n",
+              "type": "array",
+              "items": {
+                "type": "object"
+              },
+              "default": [],
+              "description": "Sets the [HorizontalPodAutoscaling][k8s-hpa] metrics. Without metrics, Kubernetes scales on an average CPU utilization of 80%.\n",
               "examples": [
-                "- type: Resource\n  resource:\n    name: cpu\n    target:\n      type: Utilization\n      averageUtilization: 80\n"
+                [
+                  {
+                    "type": "Resource",
+                    "resource": {
+                      "name": "cpu",
+                      "target": {
+                        "type": "Utilization",
+                        "averageUtilization": 80
+                      }
+                    }
+                  }
+                ]
               ]
             }
           }
