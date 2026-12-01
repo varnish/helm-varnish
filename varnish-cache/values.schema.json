@@ -1324,14 +1324,31 @@
         "affinity": {
           "anyOf": [
             {
-              "$ref": "#/definitions/objectOrTemplate"
+              "type": "object"
             },
             {
               "const": false
+            },
+            {
+              "type": "null"
             }
           ],
-          "default": "podAntiAffinity:\n  requiredDuringSchedulingIgnoredDuringExecution:\n    - labelSelector:\n        matchLabels:\n          app.kubernetes.io/name: {{ include \"varnish-common.name\" . }}\n          app.kubernetes.io/instance: {{ .Release.Name }}\n      topologyKey: kubernetes.io/hostname\n",
-          "description": "This configuration is used to fine-grain control the scheduling of the Pod. By default, this is set to ensure all Varnish Cache Pods are always run in a different node. To disable this behavior, set to empty string (\"\") or `false`. The value can be set as either an object or a template string.\n"
+          "default": null,
+          "description": "An object that conforms to the Kubernetes [affinity][k8s-pod-v1-pods] definition of a Pod, used to control the scheduling of the Pods.\n\nWhen null, the default, each Varnish Cache Pod of the release runs on a different node, with this podAntiAffinity:\n\n```yaml\npodAntiAffinity:\n  requiredDuringSchedulingIgnoredDuringExecution:\n    - topologyKey: kubernetes.io/hostname\n```\n\nSet to `false` or `{}` to disable it. In `podAffinity` and `podAntiAffinity`, a term without `labelSelector` selects the Pods of the release (the `app.kubernetes.io/name` and `app.kubernetes.io/instance` labels), so the same affinity works for every release.\n",
+          "examples": [
+            {
+              "podAntiAffinity": {
+                "preferredDuringSchedulingIgnoredDuringExecution": [
+                  {
+                    "weight": 100,
+                    "podAffinityTerm": {
+                      "topologyKey": "topology.kubernetes.io/zone"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
         },
         "topologySpreadConstraints": {
           "$ref": "#/definitions/arrayOrTemplate",

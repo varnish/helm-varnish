@@ -312,6 +312,7 @@ EOT
   schema_accepts --set server.affinity=false
   run ! grep -q 'affinity:' <<< "$output"
   schema_rejects "at '/server/affinity'" --set server.affinity=true
+  schema_rejects "at '/server/affinity'" --set 'server.affinity=podAntiAffinity: {}'
 }
 
 @test "Schema: topologySpreadConstraints accepts a list or a template string, rejects an object" {

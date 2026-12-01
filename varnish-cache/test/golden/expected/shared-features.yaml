@@ -211,9 +211,9 @@ spec:
       affinity:
         podAntiAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
-            - labelSelector:
-                matchLabels:
-                  app.kubernetes.io/name: varnish-cache
-                  app.kubernetes.io/instance: golden
-              topologyKey: kubernetes.io/hostname
+          - labelSelector:
+              matchLabels:
+                app.kubernetes.io/instance: golden
+                app.kubernetes.io/name: varnish-cache
+            topologyKey: kubernetes.io/hostname
       terminationGracePeriodSeconds: 120

@@ -42,17 +42,37 @@ Sets up Pod annotations
 {{- end }}
 
 {{/*
-Sets up Pod affinity depending on whether a YAML map or a string is given.
+Sets up Pod affinity. null means one Pod of the release per node; false or {}
+means none. A pod (anti-)affinity term without a labelSelector selects no pods,
+so a missing one defaults to the pods of this release, as for
+topologySpreadConstraints.
 */}}
 {{- define "varnish-common.affinity" -}}
-{{- if .Values.server.affinity }}
+{{- $affinity := .Values.server.affinity }}
+{{- if kindIs "invalid" $affinity }}
+{{- $affinity = dict "podAntiAffinity" (dict "requiredDuringSchedulingIgnoredDuringExecution" (list (dict "topologyKey" "kubernetes.io/hostname"))) }}
+{{- end }}
+{{- if $affinity }}
+{{- $affinity = deepCopy $affinity }}
+{{- $selector := dict "matchLabels" (include "varnish-common.selectorLabels" . | fromYaml) }}
+{{- range $kind := list "podAffinity" "podAntiAffinity" }}
+{{- with get $affinity $kind }}
+{{- range .requiredDuringSchedulingIgnoredDuringExecution }}
+{{- if kindIs "invalid" (index . "labelSelector") }}
+{{- $_ := set . "labelSelector" $selector }}
+{{- end }}
+{{- end }}
+{{- range .preferredDuringSchedulingIgnoredDuringExecution }}
+{{- with .podAffinityTerm }}
+{{- if kindIs "invalid" (index . "labelSelector") }}
+{{- $_ := set . "labelSelector" $selector }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
 affinity:
-  {{- $tp := kindOf .Values.server.affinity }}
-  {{- if eq $tp "string" }}
-    {{- tpl .Values.server.affinity . | trim | nindent 2 }}
-  {{- else }}
-    {{- toYaml .Values.server.affinity | nindent 2 }}
-  {{- end }}
+  {{- toYaml $affinity | nindent 2 }}
 {{- end }}
 {{- end }}
 

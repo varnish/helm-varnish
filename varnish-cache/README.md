@@ -1571,19 +1571,32 @@ An array of objects that conforms to the Kubernetes [tolerations][k8s-pod-v1-pod
 
 **server.affinity**
 
-- Type: object, template string or false
-- Default: template string:
-    ```yaml
-    podAntiAffinity:
-      requiredDuringSchedulingIgnoredDuringExecution:
-        - labelSelector:
-            matchLabels:
-              app.kubernetes.io/name: {{ include "varnish-common.name" . }}
-              app.kubernetes.io/instance: {{ .Release.Name }}
-          topologyKey: kubernetes.io/hostname
-    ```
+- Type: object, false or null
+- Default: null, a podAntiAffinity that runs each Pod of the release on a different node
 
-This configuration is used to fine-grain control the scheduling of the Pod. By default, this is set to ensure all Varnish Cache Pods are always run in a different node. To disable this behavior, set to empty string ("") or `false`. The value can be set as either an object or a template string.
+An object that conforms to the Kubernetes [affinity][k8s-pod-v1-pods] definition of a Pod, used to control the scheduling of the Pods.
+
+When null, the default, each Varnish Cache Pod of the release runs on a different node, with this podAntiAffinity:
+
+```yaml
+podAntiAffinity:
+  requiredDuringSchedulingIgnoredDuringExecution:
+    - topologyKey: kubernetes.io/hostname
+```
+
+Set to `false` or `{}` to disable it. In `podAffinity` and `podAntiAffinity`, a term without `labelSelector` selects the Pods of the release (the `app.kubernetes.io/name` and `app.kubernetes.io/instance` labels), so the same affinity works for every release.
+
+For example, to prefer spreading the Pods across zones instead:
+
+```yaml
+server:
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          podAffinityTerm:
+            topologyKey: topology.kubernetes.io/zone
+```
 
 **server.topologySpreadConstraints**
 

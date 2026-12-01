@@ -2174,6 +2174,51 @@ backend release-name {
     [[ "${actual}" == *"'server.topologySpreadConstraints' entries must be objects, got: <nil>"* ]]
 }
 
+@test "${kind}/affinity: one Pod per node by default" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '.spec.template.spec.affinity' | tee -a /dev/stderr)
+    [ "${actual}" == '{"podAntiAffinity":{"requiredDuringSchedulingIgnoredDuringExecution":[{"labelSelector":{"matchLabels":{"app.kubernetes.io/instance":"release-name","app.kubernetes.io/name":"'"${chart}"'"}},"topologyKey":"kubernetes.io/hostname"}]}}' ]
+}
+
+@test "${kind}/affinity: can be disabled with false or {}" {
+    cd "$(chart_dir)"
+    local v
+    for v in false '{}'; do
+        local actual=$((helm template \
+            --set "server.kind=${kind}" \
+            --set-json "server.affinity=${v}" \
+            --namespace default \
+            --show-only ${template} \
+            . || render_failed) | tee -a /dev/stderr |
+            yq -r -o=json -I=0 '.spec.template.spec.affinity' | tee -a /dev/stderr)
+        [ "${actual}" == 'null' ]
+    done
+}
+
+@test "${kind}/affinity: terms without labelSelector select the release's Pods" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.affinity.podAntiAffinity.preferredDuringSchedulingIgnoredDuringExecution[0].weight=100' \
+        --set 'server.affinity.podAntiAffinity.preferredDuringSchedulingIgnoredDuringExecution[0].podAffinityTerm.topologyKey=topology.kubernetes.io/zone' \
+        --set 'server.affinity.podAffinity.requiredDuringSchedulingIgnoredDuringExecution[0].topologyKey=kubernetes.io/hostname' \
+        --set 'server.affinity.podAffinity.requiredDuringSchedulingIgnoredDuringExecution[0].labelSelector.matchLabels.app=cache' \
+        --set 'server.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions[0].key=tier' \
+        --set 'server.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions[0].operator=Exists' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '.spec.template.spec.affinity' | tee -a /dev/stderr)
+    [ "${actual}" == '{"nodeAffinity":{"requiredDuringSchedulingIgnoredDuringExecution":{"nodeSelectorTerms":[{"matchExpressions":[{"key":"tier","operator":"Exists"}]}]}},"podAffinity":{"requiredDuringSchedulingIgnoredDuringExecution":[{"labelSelector":{"matchLabels":{"app":"cache"}},"topologyKey":"kubernetes.io/hostname"}]},"podAntiAffinity":{"preferredDuringSchedulingIgnoredDuringExecution":[{"podAffinityTerm":{"labelSelector":{"matchLabels":{"app.kubernetes.io/instance":"release-name","app.kubernetes.io/name":"'"${chart}"'"}},"topologyKey":"topology.kubernetes.io/zone"},"weight":100}]}}' ]
+}
+
 @test "${kind}/affinity: can be configured" {
     cd "$(chart_dir)"
 
@@ -2187,30 +2232,6 @@ backend release-name {
         yq -r -o=json -I=0 '.spec.template.spec.affinity' | tee -a /dev/stderr)
 
     [ "${actual}" == '{"podAntiAffinity":{"requiredDuringSchedulingIgnoredDuringExecution":[{"labelSelector":{"matchLabels":{"foo":"bar"}},"topologyKey":"kubernetes.io/hostname"}]}}' ]
-}
-
-@test "${kind}/affinity: can be configured as templated string" {
-    cd "$(chart_dir)"
-
-    local affinity='
-podAntiAffinity:
-  requiredDuringSchedulingIgnoredDuringExecution:
-    - labelSelector:
-        matchLabels:
-          app.kubernetes.io/name: {{ include "'"${chart}"'.name" . }}
-          app.kubernetes.io/instance: {{ .Release.Name }}
-      topologyKey: kubernetes.io/hostname
-'
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --set "server.affinity=${affinity}" \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) | tee -a /dev/stderr |
-        yq -r -o=json -I=0 '.spec.template.spec.affinity' | tee -a /dev/stderr)
-
-    [ "${actual}" == '{"podAntiAffinity":{"requiredDuringSchedulingIgnoredDuringExecution":[{"labelSelector":{"matchLabels":{"app.kubernetes.io/name":"'"${chart}"'","app.kubernetes.io/instance":"release-name"}},"topologyKey":"kubernetes.io/hostname"}]}}' ]
 }
 
 @test "${kind}/mse4/config: disabled by default" {
