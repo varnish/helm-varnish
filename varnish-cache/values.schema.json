@@ -18,7 +18,6 @@
       "type": [
         "object",
         "array",
-        "string",
         "null"
       ],
       "items": {
@@ -505,7 +504,7 @@
         "extraEnvs": {
           "$ref": "#/definitions/env",
           "default": {},
-          "description": "Sets additional environment variables for the Varnish Cache container. The value can be set as an object, an array of objects, or a template string. In the object form, a value is either a string, number or boolean, or an object with `valueFrom`. Kubernetes expands `$(VAR)` references only to variables defined earlier, and the object form is sorted by name: use the array form to control the order.\n",
+          "description": "Sets additional environment variables for the Varnish Cache container. The value can be set as an object or an array of objects. In the object form, a value is either a string, number or boolean, or an object with `valueFrom`. Kubernetes expands `$(VAR)` references only to variables defined earlier, and the object form is sorted by name: use the array form to control the order.\n",
           "examples": [
             {
               "MY_ENV_VAR": "value",
@@ -525,8 +524,7 @@
                   }
                 }
               }
-            ],
-            "- name: RELEASE_NAMESPACE\n  value: {{ .Release.Namespace }}\n"
+            ]
           ]
         },
         "command": {
@@ -1476,7 +1474,7 @@
             "extraEnvs": {
               "$ref": "#/definitions/env",
               "default": {},
-              "description": "Sets additional environment variables for the varnishncsa container. Can be set as an object, an array of objects, or a template string.\n",
+              "description": "Sets additional environment variables for the varnishncsa container. Can be set as an object or an array of objects.\n",
               "examples": [
                 {
                   "MY_ENV_VAR": "value",
@@ -1496,8 +1494,7 @@
                       }
                     }
                   }
-                ],
-                "- name: RELEASE_NAMESPACE\n  value: {{ .Release.Namespace }}\n"
+                ]
               ]
             },
             "resources": {
@@ -1550,7 +1547,7 @@
             "env": {
               "$ref": "#/definitions/env",
               "default": null,
-              "description": "Sets environment variables of the OTEL container, typically to configure the OpenTelemetry exporters. See also the [OpenTelemetry environment variables specification](https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/). Can be set as an object, an array of objects, or a template string.\n",
+              "description": "Sets environment variables of the OTEL container, typically to configure the OpenTelemetry exporters. See also the [OpenTelemetry environment variables specification](https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/). Can be set as an object or an array of objects.\n",
               "examples": [
                 {
                   "OTEL_EXPORTER_OTLP_ENDPOINT": "http://otel-collector:4318"

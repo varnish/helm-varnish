@@ -654,9 +654,9 @@ The file mode octet for the UNIX domain socket, as a quoted string (e.g. "0700")
 
 **server.extraEnvs**
 
-- Type: array of objects, object, or template string
+- Type: object or array of objects
 
-Sets additional environment variables for the Varnish Cache container. The value can be set as an object, an array of objects, or a template string. In the object form, a value is either a string, number or boolean, or an object with `valueFrom`. Kubernetes expands `$(VAR)` references only to variables defined earlier, and the object form is sorted by name: use the array form to control the order.
+Sets additional environment variables for the Varnish Cache container. The value can be set as an object or an array of objects. In the object form, a value is either a string, number or boolean, or an object with `valueFrom`. Kubernetes expands `$(VAR)` references only to variables defined earlier, and the object form is sorted by name: use the array form to control the order.
 
 For example, as an object:
 
@@ -679,15 +679,6 @@ server:
         configMapKeyRef:
           name: my-config-map
           key: my-key
-```
-
-As a template string:
-
-```yaml
-server:
-  extraEnvs: |
-    - name: RELEASE_NAMESPACE
-      value: {{ .Release.Namespace }}
 ```
 
 **server.command**
@@ -1708,9 +1699,9 @@ Sets the extra arguments to varnishncsa. Without `-b` or `-c`, varnishncsa logs 
 
 **server.varnishncsa.extraEnvs**
 
-- Type: array of objects, object, or template string
+- Type: object or array of objects
 
-Sets additional environment variables for the varnishncsa container. Can be set as an object, an array of objects, or a template string.
+Sets additional environment variables for the varnishncsa container. Can be set as an object or an array of objects.
 
 For example, as an object:
 
@@ -1735,16 +1726,6 @@ server:
           configMapKeyRef:
             name: my-config-map
             key: my-key
-```
-
-As a template string:
-
-```yaml
-server:
-  varnishncsa:
-    extraEnvs: |
-      - name: RELEASE_NAMESPACE
-        value: {{ .Release.Namespace }}
 ```
 
 **server.varnishncsa.resources**
@@ -1812,9 +1793,9 @@ An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] def
 
 **server.otel.env**
 
-- Type: array of objects, object, or template string
+- Type: object or array of objects
 
-Sets environment variables of the OTEL container, typically to configure the OpenTelemetry exporters. See also the [OpenTelemetry environment variables specification](https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/). Can be set as an object, an array of objects, or a template string.
+Sets environment variables of the OTEL container, typically to configure the OpenTelemetry exporters. See also the [OpenTelemetry environment variables specification](https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/). Can be set as an object or an array of objects.
 
 For example:
 

@@ -185,13 +185,11 @@ Sets up the NATS server
 {{- end }}
 
 {{/*
-Sets extra envs from either an array, an object, or a string.
+Sets extra envs from either an array or an object.
 */}}
 {{- define "varnish-common.toEnv" }}
 {{- $tp := kindOf .envs }}
-{{- if eq $tp "string" }}
-{{- tpl .envs . | trim | nindent 0 }}
-{{- else if eq $tp "map" }}
+{{- if eq $tp "map" }}
 {{- range $k, $v := .envs }}
 - name: {{ $k | quote }}
 {{- if kindIs "map" $v }}
@@ -259,9 +257,6 @@ consumed by cluster_auto_dns.vcl. Varnish Enterprise only.
 {{- fail (printf "cluster.fallback must be a positive integer, got '%s'" $fallback) }}
 {{- end }}
 {{- $extraEnvs := .Values.server.extraEnvs }}
-{{- if kindIs "string" $extraEnvs }}
-{{- $extraEnvs = fromYamlArray (tpl $extraEnvs .) }}
-{{- end }}
 {{- $extraEnvNames := list }}
 {{- if kindIs "map" $extraEnvs }}
 {{- $extraEnvNames = keys $extraEnvs }}

@@ -588,3 +588,10 @@ EOT
   schema_accepts -f "${values}" --show-only templates/service.yaml
   [[ "$output" == *"{{ .Data.x }}"* ]]
 }
+
+@test "Schema: extraEnvs is an object or an array" {
+  schema_rejects "at '/server/extraEnvs'" --set 'server.extraEnvs=- name: A'
+  schema_rejects "at '/server/varnishncsa/extraEnvs'" --set 'server.varnishncsa.extraEnvs=- name: A'
+  schema_accepts --set server.extraEnvs.A=1
+  schema_accepts --set 'server.extraEnvs[0].name=A' --set 'server.extraEnvs[0].value=1'
+}

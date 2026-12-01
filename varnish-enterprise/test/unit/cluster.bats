@@ -304,14 +304,3 @@ load _helpers
     [ "${status}" -eq 0 ]
 }
 
-@test "Cluster: render fails if templated string extraEnvs sets VARNISH_CLUSTER_* variables" {
-    cd "$(chart_dir)"
-    run helm template \
-        --set 'cluster.enabled=true' \
-        --values <(printf 'server:\n  extraEnvs: |\n    - name: VARNISH_CLUSTER_FALLBACK\n      value: "1"\n') \
-        --namespace default \
-        --show-only templates/deployment.yaml \
-        .
-    [ "${status}" -ne 0 ]
-    [[ "${output}" == *"'VARNISH_CLUSTER_FALLBACK' is managed by the chart"* ]]
-}

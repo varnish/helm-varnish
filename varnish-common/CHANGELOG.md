@@ -84,6 +84,7 @@ Values are now validated against `values.schema.json`, and unknown keys are reje
 - `server.affinity` defaults to null, which renders the same podAntiAffinity as before (one Pod of the release per node), and only accepts an object, `false` or null. The template string form is gone, and `""` no longer disables affinity: use `false` or `{}`. In `podAffinity` and `podAntiAffinity`, a term without `labelSelector` now selects the Pods of the release, so a custom affinity no longer needs the release name.
 - `server.topologySpreadConstraints` only accepts an array of objects. The template string form is gone; a constraint without `labelSelector` already selects the Pods of the release.
 - `server.autoscaling.behavior` and `server.autoscaling.metrics` default to `{}` and `[]` instead of `""`, and only accept an object and an array of objects. The template string form is gone: write them as YAML, without the `|`.
+- The `extraEnvs` keys and `server.otel.env` only accept an object or an array of objects. The template string form is gone: write the variables as an array, and use `valueFrom.fieldRef` for the namespace or Pod name.
 
 ### Fixed
 

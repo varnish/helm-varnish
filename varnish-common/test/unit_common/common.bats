@@ -928,38 +928,6 @@ teardown() {
     [ "${actual}" == '{"name":"BAZ","value":"bax"}' ]
 }
 
-@test "${kind}/extraEnvs: can be configured as a templated string" {
-    cd "$(chart_dir)"
-
-    local extraEnvs="
-- name: RELEASE_NAME
-  value: {{ .Release.Name }}
-- name: RELEASE_NAMESPACE
-  value: {{ .Release.Namespace }}"
-
-    local object=$((helm template \
-        --set "server.kind=${kind}" \
-        --set "server.extraEnvs=${extraEnvs}" \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) |
-        tee -a /dev/stderr)
-
-    local actual=$(echo "$object" |
-        yq -r -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
-            .env[]? | select(.name == "RELEASE_NAME")' |
-            tee -a /dev/stderr)
-    [ "${actual}" == '{"name":"RELEASE_NAME","value":"release-name"}' ]
-
-    local actual=$(echo "$object" |
-        yq -r -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
-            .env[]? | select(.name == "RELEASE_NAMESPACE")' |
-            tee -a /dev/stderr)
-    [ "${actual}" == '{"name":"RELEASE_NAMESPACE","value":"default"}' ]
-}
-
 @test "${kind}/extraEnvs: can be configured as a list" {
     cd "$(chart_dir)"
 
@@ -3159,40 +3127,6 @@ EOT
     [ "${actual}" == '{"name":"BAZ","value":"bax"}' ]
 }
 
-@test "${kind}/agent/extraEnvs: can be configured as a templated string" {
-    skip_unless_enterprise
-    cd "$(chart_dir)"
-
-    local extraEnvs="
-- name: RELEASE_NAME
-  value: {{ .Release.Name }}
-- name: RELEASE_NAMESPACE
-  value: {{ .Release.Namespace }}"
-
-    local object=$((helm template \
-        --set "server.kind=${kind}" \
-        --set 'server.agent.enabled=true' \
-        --set "server.agent.extraEnvs=${extraEnvs}" \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) |
-        tee -a /dev/stderr)
-
-    local actual=$(echo "$object" |
-        yq -r -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-agent") |
-            .env[]? | select(.name == "RELEASE_NAME")' |
-            tee -a /dev/stderr)
-    [ "${actual}" == '{"name":"RELEASE_NAME","value":"release-name"}' ]
-
-    local actual=$(echo "$object" |
-        yq -r -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-agent") |
-            .env[]? | select(.name == "RELEASE_NAMESPACE")' |
-            tee -a /dev/stderr)
-    [ "${actual}" == '{"name":"RELEASE_NAMESPACE","value":"default"}' ]
-}
-
 @test "${kind}/agent/extraEnvs: can be configured as a list" {
     skip_unless_enterprise
     cd "$(chart_dir)"
@@ -3930,41 +3864,6 @@ backend {{ .Release.Name }} {
     [ "${actual}" == '{"name":"BAZ","value":"bax"}' ]
 }
 
-@test "${kind}/agent/autoRemove/vcli/extraEnvs: can be configured as a templated string" {
-    skip_unless_enterprise
-    cd "$(chart_dir)"
-
-    local extraEnvs="
-- name: RELEASE_NAME
-  value: {{ .Release.Name }}
-- name: RELEASE_NAMESPACE
-  value: {{ .Release.Namespace }}"
-
-    local object=$((helm template \
-        --set "server.kind=${kind}" \
-        --set 'server.agent.enabled=true' \
-        --set "server.agent.autoRemove.method=vcli" \
-        --set "server.agent.autoRemove.vcli.extraEnvs=${extraEnvs}" \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) |
-        tee -a /dev/stderr)
-
-    local actual=$(echo "$object" |
-        yq -r -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-vcli") |
-            .env[]? | select(.name == "RELEASE_NAME")' |
-            tee -a /dev/stderr)
-    [ "${actual}" == '{"name":"RELEASE_NAME","value":"release-name"}' ]
-
-    local actual=$(echo "$object" |
-        yq -r -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-vcli") |
-            .env[]? | select(.name == "RELEASE_NAMESPACE")' |
-            tee -a /dev/stderr)
-    [ "${actual}" == '{"name":"RELEASE_NAMESPACE","value":"default"}' ]
-}
-
 @test "${kind}/agent/autoRemove/vcli/extraEnvs: can be configured as a list" {
     skip_unless_enterprise
     cd "$(chart_dir)"
@@ -4666,38 +4565,6 @@ EOF
             .env[]? | select(.name == "BAZ")' |
             tee -a /dev/stderr)
     [ "${actual}" == '{"name":"BAZ","value":"bax"}' ]
-}
-
-@test "${kind}/extraEnvs: can be configured for varnishncsa as a templated string" {
-    cd "$(chart_dir)"
-
-    local extraEnvs="
-- name: RELEASE_NAME
-  value: {{ .Release.Name }}
-- name: RELEASE_NAMESPACE
-  value: {{ .Release.Namespace }}"
-
-    local object=$((helm template \
-        --set "server.kind=${kind}" \
-        --set "server.varnishncsa.extraEnvs=${extraEnvs}" \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) |
-        tee -a /dev/stderr)
-
-    local actual=$(echo "$object" |
-        yq -r -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-ncsa") |
-            .env[]? | select(.name == "RELEASE_NAME")' |
-            tee -a /dev/stderr)
-    [ "${actual}" == '{"name":"RELEASE_NAME","value":"release-name"}' ]
-
-    local actual=$(echo "$object" |
-        yq -r -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-ncsa") |
-            .env[]? | select(.name == "RELEASE_NAMESPACE")' |
-            tee -a /dev/stderr)
-    [ "${actual}" == '{"name":"RELEASE_NAMESPACE","value":"default"}' ]
 }
 
 @test "${kind}/extraEnvs: can be configured for varnishncsa as a list" {
