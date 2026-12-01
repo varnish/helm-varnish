@@ -57,17 +57,12 @@ affinity:
 {{- end }}
 
 {{/*
-Sets up Pod tolerations depending on whether a YAML map or a string is given.
+Sets up Pod tolerations.
 */}}
 {{- define "varnish-common.tolerations" -}}
-{{- if .Values.server.tolerations }}
+{{- with .Values.server.tolerations }}
 tolerations:
-  {{- $tp := kindOf .Values.server.tolerations }}
-  {{- if eq $tp "string" }}
-    {{- tpl .Values.server.tolerations . | trim | nindent 2 }}
-  {{- else }}
-    {{- toYaml .Values.server.tolerations | nindent 2 }}
-  {{- end }}
+  {{- toYaml . | nindent 2 }}
 {{- end }}
 {{- end }}
 

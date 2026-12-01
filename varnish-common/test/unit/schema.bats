@@ -570,3 +570,11 @@ EOT
   schema_rejects "at '/server/strategy'" --set server.strategy=
   schema_rejects "at '/server/updateStrategy'" --set 'server.updateStrategy=type: OnDelete'
 }
+
+@test "Schema: nodeSelector is a map of strings, tolerations an array" {
+  schema_rejects "at '/server/nodeSelector'" --set 'server.nodeSelector=tier: edge'
+  schema_rejects "at '/server/nodeSelector/gpu'" --set server.nodeSelector.gpu=true
+  schema_accepts --set-string server.nodeSelector.gpu=true
+  schema_rejects "at '/server/tolerations'" --set 'server.tolerations=- key: a'
+  schema_accepts --set 'server.tolerations[0].key=a' --set 'server.tolerations[0].operator=Exists'
+}

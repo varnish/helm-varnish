@@ -1081,8 +1081,7 @@ server:
   # An object that conforms to the Kubernetes
   # [nodeSelector](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#PodSpec)
   # definition of a Pod. This configuration is used to select a node to schedule a Pod to.
-  # The value can be set as either an object or a template string.
-  # Type: object or template string
+  # Type: object
   # Example:
   #   nodeSelector:
   #     beta.kubernetes.io/arch: amd64
@@ -1091,9 +1090,8 @@ server:
   # An array of objects that conforms to the Kubernetes
   # [tolerations](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#PodSpec)
   # definition of a Pod. This configuration is used to allow the Pod to be scheduled to
-  # nodes with specific taints. The value can be set as either an array of objects or a
-  # template string.
-  # Type: array or template string
+  # nodes with specific taints.
+  # Type: array of objects
   tolerations: []
 
   # This configuration is used to fine-grain control the scheduling of the Pod. By

@@ -1985,20 +1985,6 @@ backend release-name {
     [ "${actual}" == '{"tier":"edge"}' ]
 }
 
-@test "${kind}/nodeSelector: can be as templated string" {
-    cd "$(chart_dir)"
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --set 'server.nodeSelector=tier: {{ .Release.Name }}-edge' \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) | tee -a /dev/stderr |
-        yq -r -o=json -I=0 '.spec.template.spec.nodeSelector' | tee -a /dev/stderr)
-
-    [ "${actual}" == '{"tier":"release-name-edge"}' ]
-}
-
 @test "${kind}/nodeSelector: not configured by default" {
     cd "$(chart_dir)"
 
@@ -2026,26 +2012,6 @@ backend release-name {
         yq -r -o=json -I=0 '.spec.template.spec.tolerations' | tee -a /dev/stderr)
 
     [ "${actual}" == '[{"effect":"NoSchedule","key":"far-network-disk","operator":"Exists"}]' ]
-}
-
-@test "${kind}/tolerations: can be configured as templated string" {
-    cd "$(chart_dir)"
-
-    local tolerations='
-- key: ban-{{ .Release.Name }}
-  operator: Exists
-  effect: NoSchedule
-'
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --set "server.tolerations=${tolerations}" \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) | tee -a /dev/stderr |
-        yq -r -o=json -I=0 '.spec.template.spec.tolerations' | tee -a /dev/stderr)
-
-    [ "${actual}" == '[{"key":"ban-release-name","operator":"Exists","effect":"NoSchedule"}]' ]
 }
 
 @test "${kind}/tolerations: not configured by default" {

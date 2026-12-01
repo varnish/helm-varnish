@@ -263,17 +263,12 @@ updateStrategy:
 {{- end }}
 
 {{/*
-Sets up nodeSelector depending on whether a YAML map or a string is given.
+Sets up nodeSelector.
 */}}
 {{- define "varnish-common.nodeSelector" -}}
-{{- if .Values.server.nodeSelector }}
+{{- with .Values.server.nodeSelector }}
 nodeSelector:
-  {{- $tp := kindOf .Values.server.nodeSelector }}
-  {{- if eq $tp "string" }}
-    {{- tpl .Values.server.nodeSelector . | trim | nindent 2 }}
-  {{- else }}
-    {{- toYaml .Values.server.nodeSelector | nindent 2 }}
-  {{- end }}
+  {{- toYaml . | nindent 2 }}
 {{- end }}
 {{- end }}
 

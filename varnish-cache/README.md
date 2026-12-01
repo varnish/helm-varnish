@@ -1551,9 +1551,9 @@ server:
 
 **server.nodeSelector**
 
-- Type: object or template string
+- Type: object
 
-An object that conforms to the Kubernetes [nodeSelector][k8s-pod-v1-pods] definition of a Pod. This configuration is used to select a node to schedule a Pod to. The value can be set as either an object or a template string.
+An object that conforms to the Kubernetes [nodeSelector][k8s-pod-v1-pods] definition of a Pod. This configuration is used to select a node to schedule a Pod to.
 
 For example:
 
@@ -1565,9 +1565,9 @@ server:
 
 **server.tolerations**
 
-- Type: array or template string
+- Type: array of objects
 
-An array of objects that conforms to the Kubernetes [tolerations][k8s-pod-v1-pods] definition of a Pod. This configuration is used to allow the Pod to be scheduled to nodes with specific taints. The value can be set as either an array of objects or a template string.
+An array of objects that conforms to the Kubernetes [tolerations][k8s-pod-v1-pods] definition of a Pod. This configuration is used to allow the Pod to be scheduled to nodes with specific taints.
 
 **server.affinity**
 
