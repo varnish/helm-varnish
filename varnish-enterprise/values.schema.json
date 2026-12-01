@@ -387,12 +387,12 @@
           "description": "Sets the secret for using a varnish-enterprise.lic file. See [Varnish Enterprise installation](https://docs.varnish-software.com/varnish-helm/varnish-enterprise/installation/).\n"
         },
         "strategy": {
-          "$ref": "#/definitions/objectOrTemplate",
+          "type": "object",
           "default": {},
           "description": "Configures [deployment strategy][k8s-deployment-strategy] to replace existing Pod with a new one. This configuration is only available when `server.kind` is set to Deployment. For StatefulSet and DaemonSet, see `server.updateStrategy`.\n"
         },
         "updateStrategy": {
-          "$ref": "#/definitions/objectOrTemplate",
+          "type": "object",
           "default": {},
           "description": "Configures update strategy for updating Pods when a change is made to the manifest. This configuration is only available when `server.kind` is set to StatefulSet or DaemonSet. For Deployment, see `server.strategy`.\n\n*Note: While both StatefulSet and DaemonSet share the same `updateStrategy` configuration key, its applicable values are different. See [updateStrategy on StatefulSet][k8s-statefulset-updatestrategy] and [updateStrategy on DaemonSet][k8s-daemonset-updatestrategy].*\n"
         },

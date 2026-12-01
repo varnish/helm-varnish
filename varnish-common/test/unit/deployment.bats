@@ -30,7 +30,7 @@ chart=$(chart_name)
 
     local actual=$((helm template \
         --set 'server.kind=Deployment' \
-        --set 'server.strategy=' \
+        --set 'server.strategy=null' \
         --namespace default \
         --show-only templates/deployment.yaml \
         . || render_failed) | tee -a /dev/stderr |
@@ -52,26 +52,6 @@ chart=$(chart_name)
         yq -r -o=json -I=0 '.spec.strategy' | tee -a /dev/stderr)
 
     [ "${actual}" == '{"rollingUpdate":{"maxUnavailable":1},"type":"RollingUpdate"}' ]
-}
-
-@test "Deployment/strategy: can be configured as templated string" {
-    cd "$(chart_dir)"
-
-    local strategy='
-type: RollingUpdate
-rollingUpdate:
-  maxUnavailable: {{ 1 }}
-'
-
-    local actual=$((helm template \
-        --set 'server.kind=Deployment' \
-        --set "server.strategy=$strategy" \
-        --namespace default \
-        --show-only templates/deployment.yaml \
-        . || render_failed) | tee -a /dev/stderr |
-        yq -r -o=json -I=0 '.spec.strategy' | tee -a /dev/stderr)
-
-    [ "${actual}" == '{"type":"RollingUpdate","rollingUpdate":{"maxUnavailable":1}}' ]
 }
 
 @test "Deployment/updateStrategy: cannot be enabled" {

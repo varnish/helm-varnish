@@ -61,7 +61,7 @@ chart=$(chart_name)
 
     local actual=$((helm template \
         --set 'server.kind=DaemonSet' \
-        --set 'server.updateStrategy=' \
+        --set 'server.updateStrategy=null' \
         --namespace default \
         --show-only templates/daemonset.yaml \
         . || render_failed) | tee -a /dev/stderr |
@@ -83,26 +83,6 @@ chart=$(chart_name)
         yq -r -o=json -I=0 '.spec.updateStrategy' | tee -a /dev/stderr)
 
     [ "${actual}" == '{"rollingUpdate":{"maxUnavailable":1},"type":"RollingUpdate"}' ]
-}
-
-@test "DaemonSet/updateStrategy: can be configured as templated string" {
-    cd "$(chart_dir)"
-
-    local updateStrategy='
-type: RollingUpdate
-rollingUpdate:
-  maxUnavailable: {{ 1 }}
-'
-
-    local actual=$((helm template \
-        --set 'server.kind=DaemonSet' \
-        --set "server.updateStrategy=$updateStrategy" \
-        --namespace default \
-        --show-only templates/daemonset.yaml \
-        . || render_failed) | tee -a /dev/stderr |
-        yq -r -o=json -I=0 '.spec.updateStrategy' | tee -a /dev/stderr)
-
-    [ "${actual}" == '{"type":"RollingUpdate","rollingUpdate":{"maxUnavailable":1}}' ]
 }
 
 @test "DaemonSet/mse4/persistence: cannot be enabled" {

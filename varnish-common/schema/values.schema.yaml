@@ -406,7 +406,7 @@ properties:
           Sets the secret for using a varnish-enterprise.lic file. See [Varnish Enterprise installation](https://docs.varnish-software.com/varnish-helm/varnish-enterprise/installation/).
 
       strategy:
-        $ref: "#/definitions/objectOrTemplate"
+        type: object
         default: {}
         x-since:
           enterprise: v1.1.0
@@ -414,7 +414,7 @@ properties:
           Configures [deployment strategy][k8s-deployment-strategy] to replace existing Pod with a new one. This configuration is only available when `server.kind` is set to Deployment. For StatefulSet and DaemonSet, see `server.updateStrategy`.
 
       updateStrategy:
-        $ref: "#/definitions/objectOrTemplate"
+        type: object
         default: {}
         x-since:
           enterprise: v1.1.0

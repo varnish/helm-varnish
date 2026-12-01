@@ -219,7 +219,7 @@ server:
   # to replace existing Pod with a new one. This configuration is only available when
   # `server.kind` is set to Deployment. For StatefulSet and DaemonSet, see
   # `server.updateStrategy`.
-  # Type: object or template string
+  # Type: object
   # Availability: v1.1.0
   strategy: {}
 
@@ -232,7 +232,7 @@ server:
   # StatefulSet](https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/#update-strategies)
   # and [updateStrategy on
   # DaemonSet](https://kubernetes.io/docs/tasks/manage-daemon/update-daemon-set/).*
-  # Type: object or template string
+  # Type: object
   # Availability: v1.1.0
   updateStrategy: {}
 

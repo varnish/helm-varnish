@@ -246,14 +246,9 @@ Sets up Pod labels
 Declares the Varnish deployment strategy
 */}}
 {{- define "varnish-common.strategy" -}}
-{{- if .Values.server.strategy }}
-{{- $tp := kindOf .Values.server.strategy }}
+{{- with .Values.server.strategy }}
 strategy:
-{{- if eq $tp "string" }}
-  {{- tpl .Values.server.strategy . | trim | nindent 2 }}
-{{- else }}
-  {{- toYaml .Values.server.strategy | nindent 2 }}
-{{- end }}
+  {{- toYaml . | nindent 2 }}
 {{- end }}
 {{- end }}
 
@@ -261,14 +256,9 @@ strategy:
 Declares the Varnish DaemonSet and StatefulSet updateStrategy
 */}}
 {{- define "varnish-common.updateStrategy" -}}
-{{- if .Values.server.updateStrategy }}
-{{- $tp := kindOf .Values.server.updateStrategy }}
+{{- with .Values.server.updateStrategy }}
 updateStrategy:
-{{- if eq $tp "string" }}
-  {{- tpl .Values.server.updateStrategy . | trim | nindent 2 }}
-{{- else }}
-  {{- toYaml .Values.server.updateStrategy | nindent 2 }}
-{{- end }}
+  {{- toYaml . | nindent 2 }}
 {{- end }}
 {{- end }}
 

@@ -270,14 +270,14 @@ Sets the secret for using a varnish-enterprise.lic file. See [Varnish Enterprise
 
 **server.strategy**
 
-- Type: object or template string
+- Type: object
 - Availability: v1.1.0
 
 Configures [deployment strategy][k8s-deployment-strategy] to replace existing Pod with a new one. This configuration is only available when `server.kind` is set to Deployment. For StatefulSet and DaemonSet, see `server.updateStrategy`.
 
 **server.updateStrategy**
 
-- Type: object or template string
+- Type: object
 - Availability: v1.1.0
 
 Configures update strategy for updating Pods when a change is made to the manifest. This configuration is only available when `server.kind` is set to StatefulSet or DaemonSet. For Deployment, see `server.strategy`.

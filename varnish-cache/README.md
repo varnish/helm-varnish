@@ -464,13 +464,13 @@ Specifies the type of workload to deploy Varnish Cache server. The value can be 
 
 **server.strategy**
 
-- Type: object or template string
+- Type: object
 
 Configures [deployment strategy][k8s-deployment-strategy] to replace existing Pod with a new one. This configuration is only available when `server.kind` is set to Deployment. For StatefulSet and DaemonSet, see `server.updateStrategy`.
 
 **server.updateStrategy**
 
-- Type: object or template string
+- Type: object
 
 Configures update strategy for updating Pods when a change is made to the manifest. This configuration is only available when `server.kind` is set to StatefulSet or DaemonSet. For Deployment, see `server.strategy`.
 

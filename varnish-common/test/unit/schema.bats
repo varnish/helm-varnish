@@ -565,3 +565,8 @@ EOT
     schema_rejects "at '/global/${k}'" --set "global.${k}=a: b"
   done
 }
+
+@test "Schema: strategy and updateStrategy are objects" {
+  schema_rejects "at '/server/strategy'" --set server.strategy=
+  schema_rejects "at '/server/updateStrategy'" --set 'server.updateStrategy=type: OnDelete'
+}

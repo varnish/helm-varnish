@@ -45,7 +45,7 @@ chart=$(chart_name)
 
     local actual=$((helm template \
         --set 'server.kind=StatefulSet' \
-        --set 'server.updateStrategy=' \
+        --set 'server.updateStrategy=null' \
         --namespace default \
         --show-only templates/statefulset.yaml \
         . || render_failed) | tee -a /dev/stderr |
@@ -67,26 +67,6 @@ chart=$(chart_name)
         yq -r -o=json -I=0 '.spec.updateStrategy' | tee -a /dev/stderr)
 
     [ "${actual}" == '{"rollingUpdate":{"maxUnavailable":1},"type":"RollingUpdate"}' ]
-}
-
-@test "StatefulSet/updateStrategy: can be configured as templated string" {
-    cd "$(chart_dir)"
-
-    local updateStrategy='
-type: RollingUpdate
-rollingUpdate:
-  maxUnavailable: {{ 1 }}
-'
-
-    local actual=$((helm template \
-        --set 'server.kind=StatefulSet' \
-        --set "server.updateStrategy=$updateStrategy" \
-        --namespace default \
-        --show-only templates/statefulset.yaml \
-        . || render_failed) | tee -a /dev/stderr |
-        yq -r -o=json -I=0 '.spec.updateStrategy' | tee -a /dev/stderr)
-
-    [ "${actual}" == '{"type":"RollingUpdate","rollingUpdate":{"maxUnavailable":1}}' ]
 }
 
 @test "StatefulSet/mse4/persistence: disabled by default" {
