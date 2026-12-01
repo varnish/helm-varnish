@@ -85,6 +85,7 @@ Values are now validated against `values.schema.json`, and unknown keys are reje
 - `server.topologySpreadConstraints` only accepts an array of objects. The template string form is gone; a constraint without `labelSelector` already selects the Pods of the release.
 - `server.autoscaling.behavior` and `server.autoscaling.metrics` default to `{}` and `[]` instead of `""`, and only accept an object and an array of objects. The template string form is gone: write them as YAML, without the `|`.
 - The `extraEnvs` keys and `server.otel.env` only accept an object or an array of objects. The template string form is gone: write the variables as an array, and use `valueFrom.fieldRef` for the namespace or Pod name.
+- The `extraEnvs` keys default to null instead of `{}`, like `server.otel.env`, so an array no longer logs `cannot overwrite table with non table`.
 
 ### Fixed
 

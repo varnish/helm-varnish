@@ -356,7 +356,7 @@ server:
   #         configMapKeyRef:
   #           name: my-config-map
   #           key: my-key
-  extraEnvs: {}
+  extraEnvs: null
 
   # Sets the command for Varnish Enterprise. This replaces the whole command line built by
   # the chart, including parameters, listening addresses, VCL and storage arguments. See
@@ -1213,7 +1213,7 @@ server:
     #         configMapKeyRef:
     #           name: my-config-map
     #           key: my-key
-    extraEnvs: {}
+    extraEnvs: null
 
     # An object that conforms to the Kubernetes
     # [resources](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#containers)
@@ -1348,7 +1348,7 @@ server:
     #         secretKeyRef:
     #           name: varnish-controller-agent
     #           key: private-token
-    extraEnvs: {}
+    extraEnvs: null
 
     # Sets the extra configuration args for Varnish Controller Agent.
     # Type: array of strings
@@ -1551,7 +1551,7 @@ server:
         #         configMapKeyRef:
         #           name: my-config-map
         #           key: my-key
-        extraEnvs: {}
+        extraEnvs: null
 
         # Declares the extra volumes to mount with Varnish Controller VCLI. Can be set as
         # either a YAML list or a template string.

@@ -286,7 +286,7 @@ server:
   #         configMapKeyRef:
   #           name: my-config-map
   #           key: my-key
-  extraEnvs: {}
+  extraEnvs: null
 
   # Sets the command for Varnish Cache. This replaces the whole command line built by the
   # chart, including parameters, listening addresses, VCL and storage arguments. See also
@@ -1045,7 +1045,7 @@ server:
     #         configMapKeyRef:
     #           name: my-config-map
     #           key: my-key
-    extraEnvs: {}
+    extraEnvs: null
 
     # An object that conforms to the Kubernetes
     # [resources](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#containers)

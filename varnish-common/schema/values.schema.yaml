@@ -596,7 +596,7 @@ properties:
 
       extraEnvs:
         $ref: "#/definitions/env"
-        default: {}
+        default: null
         x-since:
           enterprise: v1.5.0
         description: |
@@ -1719,7 +1719,7 @@ properties:
 
           extraEnvs:
             $ref: "#/definitions/env"
-            default: {}
+            default: null
             description: |
               Sets additional environment variables for the varnishncsa container. Can be set as an object or an array of objects.
             x-examples:
@@ -1856,7 +1856,7 @@ properties:
 
           extraEnvs:
             $ref: "#/definitions/env"
-            default: {}
+            default: null
             description: |
               Sets the extra environment variables for Varnish Controller Agent. Can be set as either an object or an array of objects.
 
@@ -2096,7 +2096,7 @@ properties:
 
                         extraEnvs:
                           $ref: "#/definitions/env"
-                          default: {}
+                          default: null
                           description: |
                             Sets the extra environment variables for Varnish Controller VCLI. Can be set as either an object or an array of objects.
                           x-examples:

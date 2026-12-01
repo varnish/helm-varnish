@@ -595,3 +595,11 @@ EOT
   schema_accepts --set server.extraEnvs.A=1
   schema_accepts --set 'server.extraEnvs[0].name=A' --set 'server.extraEnvs[0].value=1'
 }
+
+@test "Schema: extraEnvs as a list logs no coalesce warning" {
+  schema_accepts --set 'server.extraEnvs[0].name=A' --set 'server.extraEnvs[0].value=1'
+  [[ "$output" != *"cannot overwrite table"* ]]
+  [[ "$output" == *"name: A"* ]]
+  schema_accepts --set server.extraEnvs.B=2
+  [[ "$output" == *'name: "B"'* ]]
+}
