@@ -555,3 +555,15 @@ EOT
   schema_accepts --set-json 'server.varnishncsa.extraArgs=["-F", "%h %r"]'
   [[ "$output" == *"- '%h %r'"* ]]
 }
+
+@test "Schema: resources and securityContext are objects" {
+  local k
+  for k in global.resources server.resources server.varnishncsa.resources global.securityContext server.securityContext; do
+    schema_rejects "at '/${k//.//}'" --set "${k}=limits: {}"
+  done
+  # the server value wins over global, and global still fills in the rest
+  schema_accepts --set server.resources.limits.cpu=1 --set global.resources.limits.cpu=2 \
+    --set global.resources.requests.memory=1Gi
+  [[ "$output" == *"cpu: 1"* ]]
+  [[ "$output" == *"memory: 1Gi"* ]]
+}

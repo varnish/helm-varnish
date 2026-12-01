@@ -206,8 +206,8 @@ Sets extra envs from either an array, an object, or a string.
 {{- end }}
 
 {{/*
-Renders `<fieldName>: <map>`: <section>.<fieldName> merged with global.<fieldName>
-(each an object or a template string), <section> winning. Renders nothing when empty.
+Renders `<fieldName>: <map>`: <section>.<fieldName> merged with global.<fieldName>,
+<section> winning. Renders nothing when empty.
 */}}
 {{- define "varnish-common.toYamlField" }}
 {{- $fieldName := .fieldName }}
@@ -215,20 +215,8 @@ Renders `<fieldName>: <map>`: <section>.<fieldName> merged with global.<fieldNam
 {{- range $s := (splitList "." .section) }}
 {{- $fieldValue = (get $fieldValue $s) }}
 {{- end }}
-{{- $fieldValue = (get $fieldValue $fieldName) }}
-{{- if (empty $fieldValue) }}
-{{- $fieldValue = (dict) }}
-{{- else if eq (kindOf $fieldValue) "string" }}
-{{- $fieldValue = (fromYaml (tpl $fieldValue .)) }}
-{{- end }}
-{{- $globalFieldValue := (get .Values.global $fieldName) }}
-{{- if eq (kindOf $globalFieldValue) "string" }}
-{{- $globalFieldValue = (fromYaml (tpl $globalFieldValue .)) }}
-{{- end }}
-{{- if not (empty $globalFieldValue) }}
-{{- $fieldValue = (merge $fieldValue $globalFieldValue) }}
-{{- end }}
-{{- if not (empty $fieldValue) }}
+{{- $fieldValue = merge (deepCopy (get $fieldValue $fieldName | default dict)) (get .Values.global $fieldName | default dict) }}
+{{- if $fieldValue }}
 {{- (dict $fieldName $fieldValue) | toYaml }}
 {{- end }}
 {{- end }}

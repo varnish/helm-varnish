@@ -212,7 +212,7 @@
           ]
         },
         "securityContext": {
-          "$ref": "#/definitions/objectOrTemplate",
+          "type": "object",
           "description": "An object that conforms to the Kubernetes [securityContext][k8s-pod-v1-containers] definition of a Container.\n\nThis securityContext is set on every container the chart creates, merged with the container's own securityContext (e.g., `server.securityContext`), which takes precedence. The chart's init containers get the same securityContext as the Varnish Cache container. Containers from `server.extraContainers` and `server.extraInitContainers` don't get it. For setting securityContext on the Pod itself, see `global.podSecurityContext`.\n",
           "default": {
             "runAsUser": 1000,
@@ -259,7 +259,7 @@
           ]
         },
         "resources": {
-          "$ref": "#/definitions/objectOrTemplate",
+          "type": "object",
           "default": {},
           "description": "An object that conforms to the Kubernetes resources definition of a Container. These resources are set on every container the chart creates, merged with the container's own resources (e.g., `server.resources`, `server.varnishncsa.resources`, `server.otel.resources`), which take precedence. The chart's init containers get the same resources as the Varnish Cache container. Containers from `server.extraContainers` and `server.extraInitContainers` don't get them.\n",
           "examples": [
@@ -1125,7 +1125,7 @@
           }
         },
         "securityContext": {
-          "$ref": "#/definitions/objectOrTemplate",
+          "type": "object",
           "default": {},
           "description": "An object that conforms to the Kubernetes [securityContext][k8s-pod-v1-containers] definition of a Container.\n\nThis securityContext will be set on the Varnish Cache container and the chart's init containers. For setting securityContext on the Pod itself, see `global.podSecurityContext`. For setting securityContext on every container the chart creates, see `global.securityContext`.\n",
           "examples": [
@@ -1284,7 +1284,7 @@
           ]
         },
         "resources": {
-          "$ref": "#/definitions/objectOrTemplate",
+          "type": "object",
           "default": {},
           "description": "An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration can be used to limit resources consumed by the Varnish Cache container. The chart's init containers get the same resources.\n",
           "examples": [
@@ -1467,7 +1467,7 @@
               ]
             },
             "resources": {
-              "$ref": "#/definitions/objectOrTemplate",
+              "type": "object",
               "default": {},
               "description": "An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration can be used to limit resources consumed by the varnishncsa container.\n",
               "examples": [
@@ -1504,12 +1504,12 @@
               "description": "Runs `/usr/bin/varnish-otel` in a sidecar container to export Varnish logs and metrics to an OTLP (OpenTelemetry Protocol) endpoint. The sidecar uses `server.image`.\n\n`varnish-otel` is included in the official `varnish` image since 9.0.3.\n"
             },
             "securityContext": {
-              "$ref": "#/definitions/objectOrTemplate",
+              "type": "object",
               "default": {},
               "description": "An object that conforms to the Kubernetes [securityContext][k8s-pod-v1-containers] definition of a Container. This securityContext will be set on the OTEL container. For setting securityContext on the Pod itself, see `global.podSecurityContext`. For setting securityContext on every container the chart creates, see `global.securityContext`.\n"
             },
             "resources": {
-              "$ref": "#/definitions/objectOrTemplate",
+              "type": "object",
               "default": {},
               "description": "An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration can be used to limit resources consumed by the OTEL container.\n"
             },

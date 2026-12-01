@@ -190,7 +190,7 @@ properties:
               fsGroup: 1000
 
       securityContext:
-        $ref: "#/definitions/objectOrTemplate"
+        type: object
         x-default:
           cache:
             runAsUser: 1000
@@ -265,7 +265,7 @@ properties:
               varnish-software.com/tier: "edge"
 
       resources:
-        $ref: "#/definitions/objectOrTemplate"
+        type: object
         default: {}
         x-since:
           enterprise: v1.5.0
@@ -1369,7 +1369,7 @@ properties:
                       - chart-example.local
 
       securityContext:
-        $ref: "#/definitions/objectOrTemplate"
+        type: object
         default: {}
         description: |
           An object that conforms to the Kubernetes [securityContext][k8s-pod-v1-containers] definition of a Container.
@@ -1557,7 +1557,7 @@ properties:
               Sets the number of times when a consecutive failure response is considered a failure and the {product} Pod is considered unhealthy (i.e., down).
 
       resources:
-        $ref: "#/definitions/objectOrTemplate"
+        type: object
         default: {}
         description: |
           An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration can be used to limit resources consumed by the {product} container. The chart's init containers get the same resources.
@@ -1735,7 +1735,7 @@ properties:
                     value: {{ .Release.Namespace }}
 
           resources:
-            $ref: "#/definitions/objectOrTemplate"
+            type: object
             default: {}
             description: |
               An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration can be used to limit resources consumed by the varnishncsa container.
@@ -1778,7 +1778,7 @@ properties:
                 `varnish-otel` is included in the official `varnish` image since 9.0.3.
 
           securityContext:
-            $ref: "#/definitions/objectOrTemplate"
+            type: object
             default: {}
             x-since:
               enterprise: v1.7.0
@@ -1786,7 +1786,7 @@ properties:
               An object that conforms to the Kubernetes [securityContext][k8s-pod-v1-containers] definition of a Container. This securityContext will be set on the OTEL container. For setting securityContext on the Pod itself, see `global.podSecurityContext`. For setting securityContext on every container the chart creates, see `global.securityContext`.
 
           resources:
-            $ref: "#/definitions/objectOrTemplate"
+            type: object
             default: {}
             x-since:
               enterprise: v1.7.0
@@ -1844,7 +1844,7 @@ properties:
                   Sets the tag for the Varnish Controller image. The Varnish Controller image used here must be the same version as the Varnish Controller.
 
           securityContext:
-            $ref: "#/definitions/objectOrTemplate"
+            type: object
             default: {}
             description: |
               An object that conforms to the Kubernetes [securityContext][k8s-pod-v1-containers] definition of a Container.
@@ -1885,7 +1885,7 @@ properties:
               Sets the extra configuration args for Varnish Controller Agent.
 
           resources:
-            $ref: "#/definitions/objectOrTemplate"
+            type: object
             default: {}
             description: |
               An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration can be used to limit resources consumed by the Varnish Controller Agent container.
@@ -2007,7 +2007,7 @@ properties:
                                 Sets the tag for the Varnish Controller VCLI image.
 
                         securityContext:
-                          $ref: "#/definitions/objectOrTemplate"
+                          type: object
                           default: {}
                           description: |
                             An object that conforms to the Kubernetes [securityContext][k8s-pod-v1-containers] definition of a Container.
@@ -2081,7 +2081,7 @@ properties:
                                 Configures Varnish Controller CLI container to use HTTPS instead of HTTP to communicate with the in-cluster Varnish Controller instance.
 
                         resources:
-                          $ref: "#/definitions/objectOrTemplate"
+                          type: object
                           default: {}
                           description: |
                             An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration can be used to limit resources consumed by the Varnish Controller VCLI container.

@@ -76,6 +76,7 @@ Values are now validated against `values.schema.json`, and unknown keys are reje
 - `server.pdb.minAvailable` and `server.pdb.maxUnavailable` default to null instead of `""`, and only accept an integer, a percentage from `0%` to `100%`, or null. Replace `""` with null, and quoted numbers with numbers.
 - An empty string is rejected in `server.startupProbe`, `server.readinessProbe` and `server.livenessProbe` and their `httpGet`. Replace `--set server.<probe>=` with `--set server.<probe>=false` to disable a probe, and `--set server.<probe>.httpGet=` with `--set-json 'server.<probe>.httpGet={}'` (or `--set server.<probe>.httpGet.path=/`) to use `httpGet`.
 - `server.varnishncsa.extraArgs` only accepts an array. The string form was split on spaces, which broke quoted arguments; write `["-F", "%h %r"]` instead of `-F '%h %r'`.
+- `global.resources`, `global.securityContext` and the `resources` and `securityContext` of the containers only accept objects. The template string form is gone: write the YAML as an object, without the `|`. A `global` template string was ignored when the chart is a subchart. To drop a key of the `global.securityContext` default, set it to null (`runAsUser: null`).
 
 ### Fixed
 

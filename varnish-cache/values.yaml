@@ -51,7 +51,7 @@ global:
   # Cache container. Containers from `server.extraContainers` and
   # `server.extraInitContainers` don't get it. For setting securityContext on the Pod
   # itself, see `global.podSecurityContext`.
-  # Type: object or template string
+  # Type: object
   # Example:
   #   securityContext:
   #     runAsUser: 1000
@@ -106,7 +106,7 @@ global:
   # `server.otel.resources`), which take precedence. The chart's init containers get the
   # same resources as the Varnish Cache container. Containers from
   # `server.extraContainers` and `server.extraInitContainers` don't get them.
-  # Type: object or template string
+  # Type: object
   # Example:
   #   resources:
   #     limits:
@@ -786,7 +786,7 @@ server:
   # containers. For setting securityContext on the Pod itself, see
   # `global.podSecurityContext`. For setting securityContext on every container the chart
   # creates, see `global.securityContext`.
-  # Type: object or template string
+  # Type: object
   # Example:
   #   securityContext:
   #     runAsUser: 1000
@@ -900,7 +900,7 @@ server:
   # [resources](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#containers)
   # definition of a Container. This configuration can be used to limit resources consumed
   # by the Varnish Cache container. The chart's init containers get the same resources.
-  # Type: object or template string
+  # Type: object
   # Example:
   #   resources:
   #     limits:
@@ -1058,7 +1058,7 @@ server:
     # [resources](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#containers)
     # definition of a Container. This configuration can be used to limit resources
     # consumed by the varnishncsa container.
-    # Type: object or template string
+    # Type: object
     # Example:
     #   resources:
     #     limits:
@@ -1098,14 +1098,14 @@ server:
     # For setting securityContext on the Pod itself, see `global.podSecurityContext`. For
     # setting securityContext on every container the chart creates, see
     # `global.securityContext`.
-    # Type: object or template string
+    # Type: object
     securityContext: {}
 
     # An object that conforms to the Kubernetes
     # [resources](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#containers)
     # definition of a Container. This configuration can be used to limit resources
     # consumed by the OTEL container.
-    # Type: object or template string
+    # Type: object
     resources: {}
 
     # Sets environment variables of the OTEL container, typically to configure the

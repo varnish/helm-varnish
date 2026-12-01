@@ -331,7 +331,7 @@ global:
 
 **global.securityContext**
 
-- Type: object or template string
+- Type: object
 - Default: `{"runAsUser": 1000, "runAsNonRoot": true}`
 
 An object that conforms to the Kubernetes [securityContext][k8s-pod-v1-containers] definition of a Container.
@@ -400,7 +400,7 @@ global:
 
 **global.resources**
 
-- Type: object or template string
+- Type: object
 
 An object that conforms to the Kubernetes resources definition of a Container. These resources are set on every container the chart creates, merged with the container's own resources (e.g., `server.resources`, `server.varnishncsa.resources`, `server.otel.resources`), which take precedence. The chart's init containers get the same resources as the Varnish Cache container. Containers from `server.extraContainers` and `server.extraInitContainers` don't get them.
 
@@ -1319,7 +1319,7 @@ server:
 
 **server.securityContext**
 
-- Type: object or template string
+- Type: object
 
 An object that conforms to the Kubernetes [securityContext][k8s-pod-v1-containers] definition of a Container.
 
@@ -1532,7 +1532,7 @@ Sets the number of times when a consecutive failure response is considered a fai
 
 **server.resources**
 
-- Type: object or template string
+- Type: object
 
 An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration can be used to limit resources consumed by the Varnish Cache container. The chart's init containers get the same resources.
 
@@ -1736,7 +1736,7 @@ server:
 
 **server.varnishncsa.resources**
 
-- Type: object or template string
+- Type: object
 
 An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration can be used to limit resources consumed by the varnishncsa container.
 
@@ -1787,13 +1787,13 @@ Runs `/usr/bin/varnish-otel` in a sidecar container to export Varnish logs and m
 
 **server.otel.securityContext**
 
-- Type: object or template string
+- Type: object
 
 An object that conforms to the Kubernetes [securityContext][k8s-pod-v1-containers] definition of a Container. This securityContext will be set on the OTEL container. For setting securityContext on the Pod itself, see `global.podSecurityContext`. For setting securityContext on every container the chart creates, see `global.securityContext`.
 
 **server.otel.resources**
 
-- Type: object or template string
+- Type: object
 
 An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration can be used to limit resources consumed by the OTEL container.
 
