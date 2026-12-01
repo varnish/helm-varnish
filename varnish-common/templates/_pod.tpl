@@ -87,22 +87,18 @@ tolerations:
 {{- end }}
 
 {{/*
-Sets up Pod topology spread constraints depending on whether a YAML list or a
-string is given. A constraint without a labelSelector counts no pods and so
-spreads nothing, so a missing or null one defaults to the pods of this release.
+Sets up Pod topology spread constraints. A constraint without a labelSelector
+counts no pods and so spreads nothing, so a missing or null one defaults to the
+pods of this release.
 */}}
 {{- define "varnish-common.topologySpreadConstraints" -}}
 {{- $constraints := .Values.server.topologySpreadConstraints | default list }}
-{{- if kindIs "string" $constraints }}
-{{- $constraints = tpl $constraints . | fromYamlArray }}
-{{- end }}
+{{- /* the schema checks these, but not with --skip-schema-validation */}}
 {{- if not (kindIs "slice" $constraints) }}
 {{- fail (printf "'server.topologySpreadConstraints' must be a list, got: %v" $constraints) }}
 {{- end }}
 {{- $out := list }}
 {{- range $constraints }}
-{{- /* fromYamlArray reports a parse error as a string entry, so this also
-surfaces YAML errors from the template string form. */}}
 {{- if not (kindIs "map" .) }}
 {{- fail (printf "'server.topologySpreadConstraints' entries must be objects, got: %v" .) }}
 {{- end }}

@@ -315,11 +315,12 @@ EOT
   schema_rejects "at '/server/affinity'" --set 'server.affinity=podAntiAffinity: {}'
 }
 
-@test "Schema: topologySpreadConstraints accepts a list or a template string, rejects an object" {
+@test "Schema: topologySpreadConstraints accepts a list of objects only" {
   schema_accepts --set 'server.topologySpreadConstraints[0].maxSkew=1' \
     --set 'server.topologySpreadConstraints[0].topologyKey=topology.kubernetes.io/zone' \
     --set 'server.topologySpreadConstraints[0].whenUnsatisfiable=DoNotSchedule'
-  schema_accepts --set 'server.topologySpreadConstraints=- maxSkew: 1'
+  schema_rejects "at '/server/topologySpreadConstraints'" --set 'server.topologySpreadConstraints=- maxSkew: 1'
+  schema_rejects "at '/server/topologySpreadConstraints/0'" --set-json 'server.topologySpreadConstraints=["a"]'
   schema_rejects "at '/server/topologySpreadConstraints'" --set server.topologySpreadConstraints.maxSkew=1
 }
 

@@ -2077,46 +2077,6 @@ backend release-name {
     [ "${actual}" == '[{"matchLabels":{"app.kubernetes.io/instance":"release-name","app.kubernetes.io/name":"'"${chart}"'"}}]' ]
 }
 
-@test "${kind}/topologySpreadConstraints: can be configured as templated string" {
-    cd "$(chart_dir)"
-
-    local topologySpreadConstraints='
-- maxSkew: 1
-  topologyKey: topology.kubernetes.io/zone
-  whenUnsatisfiable: DoNotSchedule
-  labelSelector:
-    matchLabels:
-      tier: {{ .Release.Name }}-edge
-- maxSkew: 1
-  topologyKey: kubernetes.io/hostname
-  whenUnsatisfiable: ScheduleAnyway
-'
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --set "server.topologySpreadConstraints=${topologySpreadConstraints}" \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) | tee -a /dev/stderr |
-        yq -r -o=json -I=0 '.spec.template.spec.topologySpreadConstraints' | tee -a /dev/stderr)
-
-    [ "${actual}" == '[{"labelSelector":{"matchLabels":{"tier":"release-name-edge"}},"maxSkew":1,"topologyKey":"topology.kubernetes.io/zone","whenUnsatisfiable":"DoNotSchedule"},{"labelSelector":{"matchLabels":{"app.kubernetes.io/instance":"release-name","app.kubernetes.io/name":"'"${chart}"'"}},"maxSkew":1,"topologyKey":"kubernetes.io/hostname","whenUnsatisfiable":"ScheduleAnyway"}]' ]
-}
-
-@test "${kind}/topologySpreadConstraints: not configured when the templated string renders empty" {
-    cd "$(chart_dir)"
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --set-json 'server.topologySpreadConstraints="{{- if .Values.server.hostNetwork }}- maxSkew: 1{{- end }}"' \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) | tee -a /dev/stderr |
-        yq -r -o=json -I=0 '.spec.template.spec | has("topologySpreadConstraints")' | tee -a /dev/stderr)
-
-    [ "${actual}" == 'false' ]
-}
-
 @test "${kind}/topologySpreadConstraints: not configured by default" {
     cd "$(chart_dir)"
 
@@ -2128,20 +2088,6 @@ backend release-name {
         yq -r -o=json -I=0 '.spec.template.spec.topologySpreadConstraints' | tee -a /dev/stderr)
 
     [ "${actual}" == 'null' ]
-}
-
-@test "${kind}/topologySpreadConstraints: fails on a templated string that is not valid YAML" {
-    cd "$(chart_dir)"
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --set 'server.topologySpreadConstraints=- maxSkew: [' \
-        --namespace default \
-        --show-only ${template} \
-        . || true) 2>&1 |
-        tee -a /dev/stderr)
-
-    [[ "${actual}" == *"'server.topologySpreadConstraints' entries must be objects, got: error converting YAML to JSON"* ]]
 }
 
 @test "${kind}/topologySpreadConstraints: fails on a map instead of a list" {

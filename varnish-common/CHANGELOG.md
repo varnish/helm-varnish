@@ -82,6 +82,7 @@ Values are now validated against `values.schema.json`, and unknown keys are reje
 - `server.nodeSelector` only accepts a map of strings, and `server.tolerations` an array of objects. The template string form is gone. Pass boolean-looking node labels with `--set-string` or quote them (`gpu: "true"`): Kubernetes only accepts strings.
 - The `labels` and `annotations` of `server.service`, `server.ingress`, `serviceAccount` and (Enterprise) the `server.mse4.persistence` and `server.agent.persistence` PersistentVolumeClaims only accept objects. The template string form is gone: write per-release values (an IAM role ARN, an external-dns hostname) literally in the release's values file.
 - `server.affinity` defaults to null, which renders the same podAntiAffinity as before (one Pod of the release per node), and only accepts an object, `false` or null. The template string form is gone, and `""` no longer disables affinity: use `false` or `{}`. In `podAffinity` and `podAntiAffinity`, a term without `labelSelector` now selects the Pods of the release, so a custom affinity no longer needs the release name.
+- `server.topologySpreadConstraints` only accepts an array of objects. The template string form is gone; a constraint without `labelSelector` already selects the Pods of the release.
 
 ### Fixed
 
