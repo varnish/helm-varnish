@@ -39,9 +39,6 @@ x-links:
     enterprise: https://varnish-cache.org/docs/6.0/reference/varnishncsa.html
 
 definitions:
-  objectOrTemplate:
-    x-type-label: object or template string
-    type: [object, string]
   arrayOrTemplate:
     x-type-label: array or template string
     type: [array, string]

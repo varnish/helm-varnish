@@ -5,12 +5,6 @@
   "additionalProperties": false,
   "description": "Values are validated against values.schema.json when you run helm install,\nupgrade, template or lint. Unknown keys and values of the wrong type are\nrejected, and the error names the offending path, for example\n`at '/server': additional properties 'foo' not allowed`. Pass\n`--skip-schema-validation` (Helm 3.16 or newer) to skip this check; the\nchecks done by the chart templates still apply. With older Helm versions,\nfix the values instead.",
   "definitions": {
-    "objectOrTemplate": {
-      "type": [
-        "object",
-        "string"
-      ]
-    },
     "arrayOrTemplate": {
       "type": [
         "array",
