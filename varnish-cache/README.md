@@ -428,15 +428,15 @@ Create a Kubernetes service account to use with the workload.
 
 **serviceAccount.labels**
 
-- Type: object or template string
+- Type: object
 
-Applies extra labels to the service account. The value can be set as either an object or a template string.
+Applies extra labels to the service account.
 
 **serviceAccount.annotations**
 
-- Type: object or template string
+- Type: object
 
-Applies extra annotations to the service account. The value can be set as either an object or a template string.
+Applies extra annotations to the service account.
 
 **serviceAccount.name**
 
@@ -1104,15 +1104,15 @@ Enables the [Service][k8s-service] for Varnish Cache.
 
 **server.service.labels**
 
-- Type: object or template string
+- Type: object
 
-Applies extra labels to the Service. The value can be set as either an object or a template string.
+Applies extra labels to the Service.
 
 **server.service.annotations**
 
-- Type: object or template string
+- Type: object
 
-Applies extra annotations to the Service. The value can be set as either an object or a template string.
+Applies extra annotations to the Service.
 
 **server.service.type**
 
@@ -1249,15 +1249,15 @@ Enables the [Ingress][k8s-ingress] for Varnish Cache. Requires `server.http.enab
 
 **server.ingress.labels**
 
-- Type: object or template string
+- Type: object
 
-Applies extra labels to the Ingress. The value can be set as either an object or a template string.
+Applies extra labels to the Ingress.
 
 **server.ingress.annotations**
 
-- Type: object or template string
+- Type: object
 
-Applies extra annotations to the Ingress. The value can be set as either an object or a template string.
+Applies extra annotations to the Ingress.
 
 **server.ingress.ingressClassName**
 

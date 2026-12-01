@@ -228,15 +228,15 @@ Create a Kubernetes service account to use with the workload.
 
 **serviceAccount.labels**
 
-- Type: object or template string
+- Type: object
 
-Applies extra labels to the service account. The value can be set as either an object or a template string.
+Applies extra labels to the service account.
 
 **serviceAccount.annotations**
 
-- Type: object or template string
+- Type: object
 
-Applies extra annotations to the service account. The value can be set as either an object or a template string.
+Applies extra annotations to the service account.
 
 **serviceAccount.name**
 
@@ -668,15 +668,15 @@ Store size relative to `server.mse4.persistence.storageSize`, for auto-configuri
 
 **server.mse4.persistence.labels**
 
-- Type: object or template string
+- Type: object
 
-Sets the extra labels for the PersistentVolumeClaim for MSE4. Can be set as an object or a template string.
+Sets the extra labels for the PersistentVolumeClaim for MSE4.
 
 **server.mse4.persistence.annotations**
 
-- Type: object or template string
+- Type: object
 
-Sets the extra annotations for the PersistentVolumeClaim for MSE4. Can be set as an object or a template string.
+Sets the extra annotations for the PersistentVolumeClaim for MSE4.
 
 **server.mse4.persistence.accessModes**
 
@@ -1021,15 +1021,15 @@ Enables the [Service][k8s-service] for Varnish Enterprise.
 
 **server.service.labels**
 
-- Type: object or template string
+- Type: object
 
-Applies extra labels to the Service. The value can be set as either an object or a template string.
+Applies extra labels to the Service.
 
 **server.service.annotations**
 
-- Type: object or template string
+- Type: object
 
-Applies extra annotations to the Service. The value can be set as either an object or a template string.
+Applies extra annotations to the Service.
 
 **server.service.type**
 
@@ -1168,15 +1168,15 @@ Enables the [Ingress][k8s-ingress] for Varnish Enterprise. Requires `server.http
 
 **server.ingress.labels**
 
-- Type: object or template string
+- Type: object
 
-Applies extra labels to the Ingress. The value can be set as either an object or a template string.
+Applies extra labels to the Ingress.
 
 **server.ingress.annotations**
 
-- Type: object or template string
+- Type: object
 
-Applies extra annotations to the Ingress. The value can be set as either an object or a template string.
+Applies extra annotations to the Ingress.
 
 **server.ingress.ingressClassName**
 
@@ -1889,15 +1889,15 @@ Mounts the volume with this name on `/var/lib/varnish-controller` to store the V
 
 **server.agent.persistence.labels**
 
-- Type: object or template string
+- Type: object
 
-Sets the extra labels for the PersistentVolumeClaim for Varnish Controller Agent. Can be set as an object or a template string.
+Sets the extra labels for the PersistentVolumeClaim for Varnish Controller Agent.
 
 **server.agent.persistence.annotations**
 
-- Type: object or template string
+- Type: object
 
-Sets the extra annotations for the PersistentVolumeClaim for Varnish Controller Agent. Can be set as an object or a template string.
+Sets the extra annotations for the PersistentVolumeClaim for Varnish Controller Agent.
 
 **server.agent.persistence.accessModes**
 

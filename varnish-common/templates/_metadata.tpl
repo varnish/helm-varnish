@@ -73,12 +73,7 @@ Sets up the common service extra annotations
 {{- define "varnish-common.serviceAnnotations" -}}
 {{- if .Values.server.service.annotations }}
 annotations:
-  {{- $tp := kindOf .Values.server.service.annotations }}
-  {{- if eq $tp "string" }}
-    {{- tpl .Values.server.service.annotations . | trim | nindent 2 }}
-  {{- else }}
     {{- toYaml .Values.server.service.annotations | nindent 2 }}
-  {{- end }}
 {{- end }}
 {{- end }}
 
@@ -89,12 +84,7 @@ Sets up the common service extra labels
 {{- $section := default "server" .section -}}
 {{- $service := (get .Values $section).service -}}
 {{- if $service.labels -}}
-{{- $tp := kindOf $service.labels -}}
-{{- if eq $tp "string" -}}
-{{- tpl $service.labels . | trim | nindent 0 }}
-{{- else -}}
 {{- toYaml $service.labels | trim | nindent 0 }}
-{{- end -}}
 {{- end -}}
 {{- end -}}
 
@@ -106,12 +96,7 @@ Sets up the common ingress extra annotations
 {{- $ingress := (get .Values $section).ingress -}}
 {{- if $ingress.annotations }}
 annotations:
-  {{- $tp := kindOf $ingress.annotations }}
-  {{- if eq $tp "string" }}
-    {{- tpl $ingress.annotations . | trim | nindent 2 }}
-  {{- else }}
     {{- toYaml $ingress.annotations | nindent 2 }}
-  {{- end }}
 {{- end }}
 {{- end }}
 
@@ -122,12 +107,7 @@ Sets up the common ingress extra labels
 {{- $section := default "server" .section -}}
 {{- $ingress := (get .Values $section).ingress -}}
 {{- if $ingress.labels }}
-{{- $tp := kindOf $ingress.labels }}
-{{- if eq $tp "string" }}
-  {{- tpl $ingress.labels . | trim | nindent 0 }}
-{{- else }}
   {{- toYaml $ingress.labels | nindent 0 }}
-{{- end }}
 {{- end }}
 {{- end }}
 
@@ -137,12 +117,7 @@ Sets up the common MSE4 extra annotations
 {{- define "varnish-common.mse4Annotations" -}}
 {{- if .Values.server.mse4.persistence.annotations }}
 annotations:
-  {{- $tp := kindOf .Values.server.mse4.persistence.annotations }}
-  {{- if eq $tp "string" }}
-    {{- tpl .Values.server.mse4.persistence.annotations . | trim | nindent 2 }}
-  {{- else }}
     {{- toYaml .Values.server.mse4.persistence.annotations | nindent 2 }}
-  {{- end }}
 {{- end }}
 {{- end }}
 
@@ -151,12 +126,7 @@ Sets up the common MSE4 PVC labels
 */}}
 {{- define "varnish-common.mse4PvcLabels" -}}
 {{- if .Values.server.mse4.persistence.labels }}
-{{- $tp := kindOf .Values.server.mse4.persistence.labels }}
-{{- if eq $tp "string" }}
-  {{- tpl .Values.server.mse4.persistence.labels . | trim | nindent 0 }}
-{{- else }}
   {{- toYaml .Values.server.mse4.persistence.labels | nindent 0 }}
-{{- end }}
 {{- end }}
 {{- end }}
 
@@ -166,12 +136,7 @@ Sets up the common Agent PVC extra annotations
 {{- define "varnish-common.agentAnnotations" -}}
 {{- if .Values.server.agent.persistence.annotations }}
 annotations:
-  {{- $tp := kindOf .Values.server.agent.persistence.annotations }}
-  {{- if eq $tp "string" }}
-    {{- tpl .Values.server.agent.persistence.annotations . | trim | nindent 2 }}
-  {{- else }}
     {{- toYaml .Values.server.agent.persistence.annotations | nindent 2 }}
-  {{- end }}
 {{- end }}
 {{- end }}
 
@@ -180,12 +145,7 @@ Sets up the common Agent PVC labels
 */}}
 {{- define "varnish-common.agentPvcLabels" -}}
 {{- if .Values.server.agent.persistence.labels }}
-{{- $tp := kindOf .Values.server.agent.persistence.labels }}
-{{- if eq $tp "string" }}
-  {{- tpl .Values.server.agent.persistence.labels . | trim | nindent 0 }}
-{{- else }}
   {{- toYaml .Values.server.agent.persistence.labels | nindent 0 }}
-{{- end }}
 {{- end }}
 {{- end }}
 
@@ -195,12 +155,7 @@ Sets up the common service account annotations
 {{- define "varnish-common.serviceAccountAnnotations" -}}
 {{- if .Values.serviceAccount.annotations }}
 annotations:
-  {{- $tp := kindOf .Values.serviceAccount.annotations }}
-  {{- if eq $tp "string" }}
-    {{- tpl .Values.serviceAccount.annotations . | trim | nindent 2 }}
-  {{- else }}
     {{- toYaml .Values.serviceAccount.annotations | nindent 2 }}
-  {{- end }}
 {{- end }}
 {{- end }}
 
@@ -209,12 +164,7 @@ Sets up the common service account extra labels
 */}}
 {{- define "varnish-common.serviceAccountLabels" -}}
 {{- if .Values.serviceAccount.labels }}
-{{- $tp := kindOf .Values.serviceAccount.labels }}
-{{- if eq $tp "string" }}
-  {{- tpl .Values.serviceAccount.labels . | trim | nindent 0 }}
-{{- else }}
   {{- toYaml .Values.serviceAccount.labels | nindent 0 }}
-{{- end }}
 {{- end }}
 {{- end }}
 

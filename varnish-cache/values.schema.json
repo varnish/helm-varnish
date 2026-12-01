@@ -290,14 +290,14 @@
           "description": "Create a Kubernetes service account to use with the workload.\n"
         },
         "labels": {
-          "$ref": "#/definitions/objectOrTemplate",
+          "type": "object",
           "default": {},
-          "description": "Applies extra labels to the service account. The value can be set as either an object or a template string.\n"
+          "description": "Applies extra labels to the service account.\n"
         },
         "annotations": {
-          "$ref": "#/definitions/objectOrTemplate",
+          "type": "object",
           "default": {},
-          "description": "Applies extra annotations to the service account. The value can be set as either an object or a template string.\n"
+          "description": "Applies extra annotations to the service account.\n"
         },
         "name": {
           "type": "string",
@@ -900,14 +900,14 @@
               "description": "Enables the [Service][k8s-service] for Varnish Cache.\n"
             },
             "labels": {
-              "$ref": "#/definitions/objectOrTemplate",
+              "type": "object",
               "default": {},
-              "description": "Applies extra labels to the Service. The value can be set as either an object or a template string.\n"
+              "description": "Applies extra labels to the Service.\n"
             },
             "annotations": {
-              "$ref": "#/definitions/objectOrTemplate",
+              "type": "object",
               "default": {},
-              "description": "Applies extra annotations to the Service. The value can be set as either an object or a template string.\n"
+              "description": "Applies extra annotations to the Service.\n"
             },
             "type": {
               "type": "string",
@@ -1050,14 +1050,14 @@
               "description": "Enables the [Ingress][k8s-ingress] for Varnish Cache. Requires `server.http.enabled`; the Ingress targets the Service's `http` port (`server.service.http.port`).\n"
             },
             "labels": {
-              "$ref": "#/definitions/objectOrTemplate",
+              "type": "object",
               "default": {},
-              "description": "Applies extra labels to the Ingress. The value can be set as either an object or a template string.\n"
+              "description": "Applies extra labels to the Ingress.\n"
             },
             "annotations": {
-              "$ref": "#/definitions/objectOrTemplate",
+              "type": "object",
               "default": {},
-              "description": "Applies extra annotations to the Ingress. The value can be set as either an object or a template string.\n"
+              "description": "Applies extra annotations to the Ingress.\n"
             },
             "ingressClassName": {
               "type": "string",

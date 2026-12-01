@@ -358,16 +358,16 @@ properties:
           Create a Kubernetes service account to use with the workload.
 
       labels:
-        $ref: "#/definitions/objectOrTemplate"
+        type: object
         default: {}
         description: |
-          Applies extra labels to the service account. The value can be set as either an object or a template string.
+          Applies extra labels to the service account.
 
       annotations:
-        $ref: "#/definitions/objectOrTemplate"
+        type: object
         default: {}
         description: |
-          Applies extra annotations to the service account. The value can be set as either an object or a template string.
+          Applies extra annotations to the service account.
 
       name:
         type: string
@@ -783,16 +783,16 @@ properties:
                   `server.mse4.persistence.bookSize` and `server.mse4.persistence.storeSize` must add up to 100% or `server.mse4.persistence.storageSize`. Only applicable if `server.mse4.config` is empty.
 
               labels:
-                $ref: "#/definitions/objectOrTemplate"
+                type: object
                 default: {}
                 description: |
-                  Sets the extra labels for the PersistentVolumeClaim for MSE4. Can be set as an object or a template string.
+                  Sets the extra labels for the PersistentVolumeClaim for MSE4.
 
               annotations:
-                $ref: "#/definitions/objectOrTemplate"
+                type: object
                 default: {}
                 description: |
-                  Sets the extra annotations for the PersistentVolumeClaim for MSE4. Can be set as an object or a template string.
+                  Sets the extra annotations for the PersistentVolumeClaim for MSE4.
 
               accessModes:
                 type: array
@@ -1155,16 +1155,16 @@ properties:
               Enables the [Service][k8s-service] for {product}.
 
           labels:
-            $ref: "#/definitions/objectOrTemplate"
+            type: object
             default: {}
             description: |
-              Applies extra labels to the Service. The value can be set as either an object or a template string.
+              Applies extra labels to the Service.
 
           annotations:
-            $ref: "#/definitions/objectOrTemplate"
+            type: object
             default: {}
             description: |
-              Applies extra annotations to the Service. The value can be set as either an object or a template string.
+              Applies extra annotations to the Service.
 
           type:
             type: string
@@ -1304,16 +1304,16 @@ properties:
               Enables the [Ingress][k8s-ingress] for {product}. Requires `server.http.enabled`; the Ingress targets the Service's `http` port (`server.service.http.port`).
 
           labels:
-            $ref: "#/definitions/objectOrTemplate"
+            type: object
             default: {}
             description: |
-              Applies extra labels to the Ingress. The value can be set as either an object or a template string.
+              Applies extra labels to the Ingress.
 
           annotations:
-            $ref: "#/definitions/objectOrTemplate"
+            type: object
             default: {}
             description: |
-              Applies extra annotations to the Ingress. The value can be set as either an object or a template string.
+              Applies extra annotations to the Ingress.
 
           ingressClassName:
             type: string
@@ -1935,16 +1935,16 @@ properties:
                   Mounts the volume with this name on `/var/lib/varnish-controller` to store the Varnish Controller Agent state. Works with every `server.kind`. The volume must be declared with `server.extraVolumes` or, for a StatefulSet, `server.extraVolumeClaimTemplates`. This configuration overrides `server.agent.persistence.enabled`.
 
               labels:
-                $ref: "#/definitions/objectOrTemplate"
+                type: object
                 default: {}
                 description: |
-                  Sets the extra labels for the PersistentVolumeClaim for Varnish Controller Agent. Can be set as an object or a template string.
+                  Sets the extra labels for the PersistentVolumeClaim for Varnish Controller Agent.
 
               annotations:
-                $ref: "#/definitions/objectOrTemplate"
+                type: object
                 default: {}
                 description: |
-                  Sets the extra annotations for the PersistentVolumeClaim for Varnish Controller Agent. Can be set as an object or a template string.
+                  Sets the extra annotations for the PersistentVolumeClaim for Varnish Controller Agent.
 
               accessModes:
                 type: array

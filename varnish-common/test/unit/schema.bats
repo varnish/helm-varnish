@@ -578,3 +578,16 @@ EOT
   schema_rejects "at '/server/tolerations'" --set 'server.tolerations=- key: a'
   schema_accepts --set 'server.tolerations[0].key=a' --set 'server.tolerations[0].operator=Exists'
 }
+
+@test "Schema: Service, Ingress and ServiceAccount labels and annotations are objects" {
+  local k
+  for k in server.service.labels server.service.annotations server.ingress.labels server.ingress.annotations \
+    serviceAccount.labels serviceAccount.annotations; do
+    schema_rejects "at '/${k//.//}'" --set "${k}=a: b"
+  done
+  # values are passed as is: literal {{ }} in annotations is not evaluated
+  local values="${BATS_TEST_TMPDIR}/values.yaml"
+  printf 'server:\n  service:\n    annotations:\n      tmpl: "{{ .Data.x }}"\n' > "${values}"
+  schema_accepts -f "${values}" --show-only templates/service.yaml
+  [[ "$output" == *"{{ .Data.x }}"* ]]
+}

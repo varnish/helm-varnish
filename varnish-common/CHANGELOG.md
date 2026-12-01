@@ -80,6 +80,7 @@ Values are now validated against `values.schema.json`, and unknown keys are reje
 - `global.labels`, `global.annotations`, `global.podLabels` and `global.podAnnotations` only accept objects. The template string form, which was ignored when the chart is a subchart, is gone: write the values literally.
 - `server.strategy` and `server.updateStrategy` only accept objects. The template string form is gone, and `--set server.strategy=` (empty) is rejected: use `--set server.strategy=null` to clear it.
 - `server.nodeSelector` only accepts a map of strings, and `server.tolerations` an array of objects. The template string form is gone. Pass boolean-looking node labels with `--set-string` or quote them (`gpu: "true"`): Kubernetes only accepts strings.
+- The `labels` and `annotations` of `server.service`, `server.ingress`, `serviceAccount` and (Enterprise) the `server.mse4.persistence` and `server.agent.persistence` PersistentVolumeClaims only accept objects. The template string form is gone: write per-release values (an IAM role ARN, an external-dns hostname) literally in the release's values file.
 
 ### Fixed
 

@@ -120,14 +120,12 @@ serviceAccount:
   # Type: boolean
   create: true
 
-  # Applies extra labels to the service account. The value can be set as either an object
-  # or a template string.
-  # Type: object or template string
+  # Applies extra labels to the service account.
+  # Type: object
   labels: {}
 
-  # Applies extra annotations to the service account. The value can be set as either an
-  # object or a template string.
-  # Type: object or template string
+  # Applies extra annotations to the service account.
+  # Type: object
   annotations: {}
 
   # Overrides the name of the service account. By default, the full name of the chart is
@@ -630,14 +628,12 @@ server:
     # Type: boolean
     enabled: true
 
-    # Applies extra labels to the Service. The value can be set as either an object or a
-    # template string.
-    # Type: object or template string
+    # Applies extra labels to the Service.
+    # Type: object
     labels: {}
 
-    # Applies extra annotations to the Service. The value can be set as either an object
-    # or a template string.
-    # Type: object or template string
+    # Applies extra annotations to the Service.
+    # Type: object
     annotations: {}
 
     # Sets the type of the Service. Can be either `ClusterIP`, `LoadBalancer`, or
@@ -735,14 +731,12 @@ server:
     # Type: boolean
     enabled: false
 
-    # Applies extra labels to the Ingress. The value can be set as either an object or a
-    # template string.
-    # Type: object or template string
+    # Applies extra labels to the Ingress.
+    # Type: object
     labels: {}
 
-    # Applies extra annotations to the Ingress. The value can be set as either an object
-    # or a template string.
-    # Type: object or template string
+    # Applies extra annotations to the Ingress.
+    # Type: object
     annotations: {}
 
     # Sets the [Ingress
