@@ -610,9 +610,10 @@ Declares the Varnish Otel container
   {{- include "varnish-common.image" (merge (dict "image" .Values.server.image) .) | nindent 2 }}
   {{- include "varnish-common.resources" (merge (dict "section" "server.otel") .) | nindent 2 }}
   command: ["/usr/bin/varnish-otel"]
-  {{- if .Values.server.otel.env }}
+  {{- /* empty when every variable of the object form is null */}}
+  {{- with include "varnish-common.toEnv" (merge (dict "envs" .Values.server.otel.env) .) | trim }}
   env:
-    {{- include "varnish-common.toEnv" (merge (dict "envs" .Values.server.otel.env) .) | nindent 4 }}
+    {{- . | nindent 4 }}
   {{- end }}
   volumeMounts:
     - name: {{ .Release.Name }}-varnish-vsm
