@@ -58,6 +58,7 @@ Values are now validated against `values.schema.json`, and unknown keys are reje
 - A `tcpSocket` handler in `server.startupProbe`, `server.readinessProbe` or `server.livenessProbe` is rendered as given. Before, its port was replaced with `server.http.port`; leave `tcpSocket` out to keep that.
 - Rendering fails when `server.autoscaling.enabled` is true and `server.kind` is `DaemonSet`. The HorizontalPodAutoscaler could not scale a DaemonSet; set `autoscaling.enabled: false`.
 - Rendering fails when `global.labels` or `global.podLabels` changes a selector label (`app.kubernetes.io/name`, `app.kubernetes.io/instance`), or when `global.podAnnotations` changes a `checksum/...` annotation. Before, the Pods no longer matched the workload's selector and the API server rejected it, or the Pods stopped restarting on a configuration change.
+- Rendering fails when `server.startupProbe`, `server.readinessProbe` or `server.livenessProbe` has more than one of `exec`, `grpc`, `tcpSocket` and `httpGet`, which the API server rejected. Keep one and set the others to null.
 - The varnishncsa and OTEL containers no longer mount the `<release>-config-shared` volume at `/etc/varnish/shared`. It now holds the varnishd secret, which they don't need; add it back with `server.varnishncsa.extraVolumeMounts` if your setup reads that directory.
 
 ### Fixed

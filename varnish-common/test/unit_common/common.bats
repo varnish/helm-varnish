@@ -1909,6 +1909,45 @@ backend release-name {
     [ "${actual}" == '{"tcpSocket":{"port":6081}}' ]
 }
 
+@test "${kind}/readinessProbe: fails with more than one handler" {
+    cd "$(chart_dir)"
+
+    run helm template \
+        --set "server.kind=${kind}" \
+        --set-json 'server.readinessProbe={"exec":{"command":["true"]},"httpGet":{"path":"/healthz"}}' \
+        --namespace default \
+        --show-only ${template} \
+        .
+    [ "${status}" -ne 0 ]
+    [[ "${output}" == *"'server.readinessProbe' sets more than one handler (exec, httpGet): keep one and set the others to null"* ]]
+
+    run helm template \
+        --set "server.kind=${kind}" \
+        --set-json 'server.readinessProbe={"exec":{"command":["true"]},"tcpSocket":{"port":80}}' \
+        --namespace default \
+        --show-only ${template} \
+        .
+    [ "${status}" -ne 0 ]
+    [[ "${output}" == *"sets more than one handler (exec, tcpSocket)"* ]]
+}
+
+@test "${kind}/readinessProbe: a null httpGet next to another handler is left out" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --set-json 'server.readinessProbe={"exec":{"command":["true"]},"httpGet":null}' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+            .readinessProbe | keys' | tee -a /dev/stderr)
+
+    [[ "${actual}" == *'"exec"'* ]]
+    [[ "${actual}" != *'"httpGet"'* ]]
+}
+
 @test "${kind}/livenessProbe: exec is rendered as given" {
     cd "$(chart_dir)"
 

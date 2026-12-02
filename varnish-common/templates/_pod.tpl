@@ -216,26 +216,34 @@ volumes:
 {{/*
 Declares a probe of the Varnish container. An exec, grpc or tcpSocket handler
 is rendered as given. Otherwise the probe targets server.http.port: with
-httpGet (whose port is replaced), or with an added tcpSocket.
+httpGet (whose port is replaced), or with an added tcpSocket. Fails with more
+than one handler.
 */}}
 {{- define "varnish-common.varnishPodProbe" }}
 {{- $probeName := .probeName }}
 {{- $probe := get .Values.server $probeName }}
 {{- if $probe }}
 {{- /* a null handler is unset: it lets a values file drop a handler set by another one */}}
-{{- $ownHandler := false }}
+{{- $handlers := list }}
 {{- range list "exec" "grpc" "tcpSocket" }}
   {{- if hasKey $probe . }}
     {{- if kindIs "invalid" (get $probe .) }}
       {{- $probe = omit $probe . }}
     {{- else }}
-      {{- $ownHandler = true }}
+      {{- $handlers = append $handlers . }}
     {{- end }}
   {{- end }}
 {{- end }}
-{{- if $ownHandler }}
+{{- if $handlers }}
+{{- /* the API server accepts one handler per probe */}}
+{{- if $probe.httpGet }}
+  {{- $handlers = append $handlers "httpGet" }}
+{{- end }}
+{{- if gt (len $handlers) 1 }}
+  {{- fail (printf "'server.%s' sets more than one handler (%s): keep one and set the others to null" $probeName (join ", " $handlers)) }}
+{{- end }}
 {{- $probeName }}:
-  {{- toYaml $probe | nindent 2 }}
+  {{- toYaml (omit $probe "httpGet") | nindent 2 }}
 {{- else }}
 {{- if not .Values.server.http.enabled }}
 {{- fail (print "HTTP support must be enabled to enable " $probeName ": 'server.http.enabled'") }}
