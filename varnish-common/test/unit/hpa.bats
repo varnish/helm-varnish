@@ -61,6 +61,63 @@ load _helpers
     [ "${actual}" == "3" ]
 }
 
+@test "HorizontalPodAutoscaler: fails when replicas is 0 and minReplicas is null" {
+    cd "$(chart_dir)"
+
+    run --separate-stderr helm template \
+        --set 'server.autoscaling.enabled=true' \
+        --set 'server.replicas=0' \
+        --namespace default \
+        --show-only templates/hpa.yaml \
+        .
+    [ "$status" -ne 0 ]
+    [[ "$stderr" == *"'server.replicas' (0) is used as the HorizontalPodAutoscaler minimum and must be at least 1"* ]]
+}
+
+@test "HorizontalPodAutoscaler: fails when replicas is above maxReplicas and minReplicas is null" {
+    cd "$(chart_dir)"
+
+    run --separate-stderr helm template \
+        --set 'server.autoscaling.enabled=true' \
+        --set 'server.replicas=200' \
+        --namespace default \
+        --show-only templates/hpa.yaml \
+        .
+    [ "$status" -ne 0 ]
+    [[ "$stderr" == *"'server.replicas' (200) is used as the HorizontalPodAutoscaler minimum and is above 'server.autoscaling.maxReplicas' (100)"* ]]
+}
+
+@test "HorizontalPodAutoscaler: fails when minReplicas is above maxReplicas" {
+    cd "$(chart_dir)"
+
+    run --separate-stderr helm template \
+        --set 'server.autoscaling.enabled=true' \
+        --set 'server.autoscaling.minReplicas=5' \
+        --set 'server.autoscaling.maxReplicas=4' \
+        --namespace default \
+        --show-only templates/hpa.yaml \
+        .
+    [ "$status" -ne 0 ]
+    [[ "$stderr" == *"'server.autoscaling.minReplicas' (5) is above 'server.autoscaling.maxReplicas' (4)"* ]]
+}
+
+@test "HorizontalPodAutoscaler: an explicit minReplicas ignores replicas" {
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set 'server.autoscaling.enabled=true' \
+        --set 'server.replicas=200' \
+        --set 'server.autoscaling.minReplicas=0' \
+        --namespace default \
+        --show-only templates/hpa.yaml \
+        . || render_failed) | tee -a /dev/stderr)
+
+    local actual=$(echo "$object" |
+        yq -r -o=json -I=0 '.spec.minReplicas' |
+        tee -a /dev/stderr)
+    [ "${actual}" == "0" ]
+}
+
 @test "HorizontalPodAutoscaler: can be enabled with minReplicas and maxReplicas" {
     cd "$(chart_dir)"
 
