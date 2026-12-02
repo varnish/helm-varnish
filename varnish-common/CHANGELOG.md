@@ -68,3 +68,4 @@ Values are now validated against `values.schema.json`, and unknown keys are reje
 - An entry of `server.extraListens` with `path` and no `port` no longer gets a container port without a number, which the API server rejected.
 - With `server.networkPolicy.allowIngress` (or `allowEgress`) false and an empty `extraIngress` (or `extraEgress`), the NetworkPolicy renders as valid YAML, and denies all ingress (or egress).
 - `httpGet` without `path` in `server.startupProbe`, `server.readinessProbe` or `server.livenessProbe` keeps its other fields (`scheme`, `httpHeaders`) and gets `path: /`. Before, they were dropped.
+- A null `exec`, `grpc` or `tcpSocket` in `server.startupProbe`, `server.readinessProbe` or `server.livenessProbe` is treated as unset, so a values file can drop a handler set by another one. Before, the probe was rendered as given, with the null handler.

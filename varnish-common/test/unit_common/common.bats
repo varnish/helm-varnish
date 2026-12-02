@@ -1877,6 +1877,38 @@ backend release-name {
     [ "${actual}" == "null" ]
 }
 
+@test "${kind}/readinessProbe: a null tcpSocket is unset" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --set-json 'server.readinessProbe={"tcpSocket":null,"httpGet":{"path":"/healthz"}}' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+            .readinessProbe | pick(["tcpSocket", "httpGet"])' | tee -a /dev/stderr)
+
+    [ "${actual}" == '{"httpGet":{"port":6081,"path":"/healthz"}}' ]
+}
+
+@test "${kind}/livenessProbe: a null exec falls back to tcpSocket" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --set-json 'server.livenessProbe={"exec":null}' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+            .livenessProbe | pick(["exec", "tcpSocket"])' | tee -a /dev/stderr)
+
+    [ "${actual}" == '{"tcpSocket":{"port":6081}}' ]
+}
+
 @test "${kind}/livenessProbe: exec is rendered as given" {
     cd "$(chart_dir)"
 

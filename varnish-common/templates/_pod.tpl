@@ -222,10 +222,15 @@ httpGet (whose port is replaced), or with an added tcpSocket.
 {{- $probeName := .probeName }}
 {{- $probe := get .Values.server $probeName }}
 {{- if $probe }}
+{{- /* a null handler is unset: it lets a values file drop a handler set by another one */}}
 {{- $ownHandler := false }}
 {{- range list "exec" "grpc" "tcpSocket" }}
   {{- if hasKey $probe . }}
-    {{- $ownHandler = true }}
+    {{- if kindIs "invalid" (get $probe .) }}
+      {{- $probe = omit $probe . }}
+    {{- else }}
+      {{- $ownHandler = true }}
+    {{- end }}
   {{- end }}
 {{- end }}
 {{- if $ownHandler }}
