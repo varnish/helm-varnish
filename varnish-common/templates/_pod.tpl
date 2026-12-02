@@ -291,6 +291,29 @@ Mounts server.vcls.includes under /etc/varnish/vcls/
 {{- end }}
 
 {{/*
+Declares the environment variables of the Varnish container. Renders nothing
+when there are none.
+*/}}
+{{- define "varnish-common.varnishEnv" }}
+{{- if and .Values.server.http.enabled .Values.server.http.podIP }}
+- name: POD_IP
+  valueFrom:
+    fieldRef:
+      fieldPath: status.podIP
+{{- end }}
+{{- if (include "varnish-common.agentEnabled" .) }}
+- name: VARNISH_CONTROLLER_AGENT_NAME
+  valueFrom:
+    fieldRef:
+      fieldPath: metadata.name
+{{- end }}
+{{- if (include "varnish-common.clusterEnabled" .) }}
+{{- include "varnish-common.clusterEnv" . | nindent 0 }}
+{{- end }}
+{{- include "varnish-common.toEnv" (merge (dict "envs" .Values.server.extraEnvs) .) | nindent 0 }}
+{{- end }}
+
+{{/*
 Declares the Varnish container
 */}}
 {{- define "varnish-common.serverContainer" -}}
@@ -447,23 +470,11 @@ Composing the $varnishArgs list or arguments
   {{- include "varnish-common.varnishPodProbe" (merge (dict "probeName" "livenessProbe") .) | nindent 2 }}
   {{- include "varnish-common.varnishPodProbe" (merge (dict "probeName" "readinessProbe") .) | nindent 2 }}
   {{- include "varnish-common.resources" (merge (dict "section" "server") .) | nindent 2 }}
+  {{- /* empty with no POD_IP, agent, cluster or extraEnvs */}}
+  {{- with include "varnish-common.varnishEnv" . | trim }}
   env:
-    {{- if and .Values.server.http.enabled .Values.server.http.podIP }}
-    - name: POD_IP
-      valueFrom:
-        fieldRef:
-          fieldPath: status.podIP
-    {{- end }}
-    {{- if (include "varnish-common.agentEnabled" .) }}
-    - name: VARNISH_CONTROLLER_AGENT_NAME
-      valueFrom:
-        fieldRef:
-          fieldPath: metadata.name
-    {{- end }}
-    {{- if (include "varnish-common.clusterEnabled" .) }}
-    {{- include "varnish-common.clusterEnv" . | nindent 4 }}
-    {{- end }}
-    {{- include "varnish-common.toEnv" (merge (dict "envs" .Values.server.extraEnvs) .) | nindent 4 }}
+    {{- . | nindent 4 }}
+  {{- end }}
   {{- if .Values.server.command }}
   command:
     {{- .Values.server.command | toYaml | nindent 4 }}

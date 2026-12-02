@@ -1815,6 +1815,23 @@ backend release-name {
     [[ "${actual}" != *'"httpGet"'* ]]
 }
 
+@test "${kind}/extraEnvs: no env key without variables" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --set "server.http.podIP=false" \
+        --set-json 'server.extraEnvs={"DROPPED":null}' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+            has("env")' | tee -a /dev/stderr)
+
+    [ "${actual}" == 'false' ]
+}
+
 @test "${kind}/livenessProbe: exec is rendered as given" {
     cd "$(chart_dir)"
 
