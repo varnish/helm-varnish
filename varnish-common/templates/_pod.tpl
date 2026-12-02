@@ -789,10 +789,11 @@ initContainers:
     {{- include "varnish-common.securityContext" (merge (dict "section" "server") .) | nindent 4 }}
     {{- include "varnish-common.image" (merge (dict "image" .Values.server.image) .) | nindent 4 }}
     {{- include "varnish-common.resources" (merge (dict "section" "server") .) | nindent 4 }}
+    {{- /* 0640: with the Pod's fsGroup, containers running as another user (an agent with its own runAsUser) can still read it */}}
     command:
       - sh
       - -c
-      - umask 077; test -s /etc/varnish/shared/secret || head -c 32 /dev/urandom > /etc/varnish/shared/secret
+      - umask 027; test -s /etc/varnish/shared/secret || head -c 32 /dev/urandom > /etc/varnish/shared/secret
     volumeMounts:
       - name: {{ .Release.Name }}-config-shared
         mountPath: /etc/varnish/shared

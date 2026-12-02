@@ -129,7 +129,7 @@ spec:
           command:
             - sh
             - -c
-            - umask 077; test -s /etc/varnish/shared/secret || head -c 32 /dev/urandom > /etc/varnish/shared/secret
+            - umask 027; test -s /etc/varnish/shared/secret || head -c 32 /dev/urandom > /etc/varnish/shared/secret
           volumeMounts:
             - name: golden-config-shared
               mountPath: /etc/varnish/shared

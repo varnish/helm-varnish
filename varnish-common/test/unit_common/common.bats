@@ -771,7 +771,7 @@ release-namespace: {{ .Release.Namespace }}
     [ "${actual}" == '[{"name":"release-name-config-shared","mountPath":"/etc/varnish/shared"}]' ]
 
     local actual=$(echo "$init" | yq -r -o=json -I=0 '.command' | tee -a /dev/stderr)
-    [ "${actual}" == '["sh","-c","umask 077; test -s /etc/varnish/shared/secret || head -c 32 /dev/urandom > /etc/varnish/shared/secret"]' ]
+    [ "${actual}" == '["sh","-c","umask 027; test -s /etc/varnish/shared/secret || head -c 32 /dev/urandom > /etc/varnish/shared/secret"]' ]
 }
 
 @test "${kind}/threads: not set by default" {
