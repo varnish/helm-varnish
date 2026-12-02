@@ -2700,12 +2700,12 @@ env: {
     [ "${actual}" == "0" ]
 }
 
-@test "${kind}/terminationGracePeriodSeconds: accepted when equal to the delay" {
+@test "${kind}/terminationGracePeriodSeconds: accepted when above the delay" {
     cd "$(chart_dir)"
 
     local object=$((helm template \
         --set "server.kind=${kind}" \
-        --set "server.terminationGracePeriodSeconds=60" \
+        --set "server.terminationGracePeriodSeconds=61" \
         --set "server.delayedShutdown.method=sleep" \
         --set-string "server.delayedShutdown.sleep.seconds=60" \
         --namespace default \
@@ -2717,7 +2717,22 @@ env: {
         yq -r -o=json -I=0 '
             .spec.template.spec.terminationGracePeriodSeconds' |
             tee -a /dev/stderr)
-    [ "${actual}" == "60" ]
+    [ "${actual}" == "61" ]
+}
+
+@test "${kind}/terminationGracePeriodSeconds: fails when equal to the delay" {
+    cd "$(chart_dir)"
+
+    run --separate-stderr helm template \
+        --set "server.kind=${kind}" \
+        --set "server.terminationGracePeriodSeconds=60" \
+        --set "server.delayedShutdown.method=sleep" \
+        --set-string "server.delayedShutdown.sleep.seconds=60" \
+        --namespace default \
+        --show-only ${template} \
+        .
+    [ "$status" -ne 0 ]
+    [[ "$stderr" == *"'server.terminationGracePeriodSeconds' set above 'server.delayedShutdown.sleep.seconds' (60)"* ]]
 }
 
 @test "${kind}/terminationGracePeriodSeconds: fails when unset with delayedShutdown" {
@@ -2730,7 +2745,7 @@ env: {
         --show-only ${template} \
         .
     [ "$status" -ne 0 ]
-    [[ "$stderr" == *"'server.delayedShutdown.method' \"sleep\" needs 'server.terminationGracePeriodSeconds' set to at least 'server.delayedShutdown.sleep.seconds' (90)"* ]]
+    [[ "$stderr" == *"'server.delayedShutdown.method' \"sleep\" needs 'server.terminationGracePeriodSeconds' set above 'server.delayedShutdown.sleep.seconds' (90)"* ]]
 }
 
 @test "${kind}/terminationGracePeriodSeconds: fails when 0 with delayedShutdown" {
@@ -2745,7 +2760,7 @@ env: {
         --show-only ${template} \
         .
     [ "$status" -ne 0 ]
-    [[ "$stderr" == *"'server.terminationGracePeriodSeconds' set to at least 'server.delayedShutdown.sleep.seconds' (1)"* ]]
+    [[ "$stderr" == *"'server.terminationGracePeriodSeconds' set above 'server.delayedShutdown.sleep.seconds' (1)"* ]]
 }
 
 @test "${kind}/terminationGracePeriodSeconds: fails when shorter than the sleep" {
@@ -2760,7 +2775,7 @@ env: {
         --show-only ${template} \
         .
     [ "$status" -ne 0 ]
-    [[ "$stderr" == *"'server.terminationGracePeriodSeconds' set to at least 'server.delayedShutdown.sleep.seconds' (60)"* ]]
+    [[ "$stderr" == *"'server.terminationGracePeriodSeconds' set above 'server.delayedShutdown.sleep.seconds' (60)"* ]]
 }
 
 @test "${kind}/terminationGracePeriodSeconds: fails when shorter than the mempool wait" {
@@ -2775,7 +2790,7 @@ env: {
         --show-only ${template} \
         .
     [ "$status" -ne 0 ]
-    [[ "$stderr" == *"'server.delayedShutdown.method' \"mempool\" needs 'server.terminationGracePeriodSeconds' set to at least 'server.delayedShutdown.mempool.waitSeconds' (30)"* ]]
+    [[ "$stderr" == *"'server.delayedShutdown.method' \"mempool\" needs 'server.terminationGracePeriodSeconds' set above 'server.delayedShutdown.mempool.waitSeconds' (30)"* ]]
 }
 
 @test "${kind}/terminationGracePeriodSeconds: fails when shorter than shutdown_delay" {
@@ -2790,7 +2805,7 @@ env: {
         --show-only ${template} \
         .
     [ "$status" -ne 0 ]
-    [[ "$stderr" == *"'server.delayedShutdown.method' \"shutdown_delay\" needs 'server.terminationGracePeriodSeconds' set to at least 'server.delayedShutdown.shutdownDelay.seconds' (90)"* ]]
+    [[ "$stderr" == *"'server.delayedShutdown.method' \"shutdown_delay\" needs 'server.terminationGracePeriodSeconds' set above 'server.delayedShutdown.shutdownDelay.seconds' (90)"* ]]
 }
 
 @test "${kind}/agent: not enabled by default" {

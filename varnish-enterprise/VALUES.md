@@ -802,7 +802,7 @@ Sets a base URL for Varnish Controller and Varnish Controller Router when perfor
 
 Sets the termination grace period seconds to wait for Varnish Enterprise to shut down. Once this number of seconds is reached without the Varnish Enterprise Pod shutting down, Kubernetes will send SIGKILL to the Pod. When unset, the Kubernetes default (30 seconds) applies; `0` is rendered as is.
 
-When `server.delayedShutdown.method` is not "none", this value must be set, and rendering fails if it is shorter than the delay: `server.delayedShutdown.sleep.seconds`, `server.delayedShutdown.mempool.waitSeconds` or `server.delayedShutdown.shutdownDelay.seconds`. Set it higher than the **maximum** time (in seconds) it takes Varnish Enterprise to fully shut down after a delayed shutdown. With "mempool", that includes the time to drain connections.
+When `server.delayedShutdown.method` is not "none", this value must be set, and rendering fails if it is not longer than the delay: `server.delayedShutdown.sleep.seconds`, `server.delayedShutdown.mempool.waitSeconds` or `server.delayedShutdown.shutdownDelay.seconds`. Set it higher than the **maximum** time (in seconds) it takes Varnish Enterprise to fully shut down after a delayed shutdown. With "mempool", that includes the time to drain connections.
 
 The value to set here depends on the cluster setup. For example, an AWS Load Balancer may still forward requests to Varnish for `deregistration_delay.timeout_seconds` which is set to 300 seconds by default. If `server.delayedShutdown` took 30 seconds, then `server.terminationGracePeriodSeconds` should be set to _at least_ 330 seconds in order to have a zero-downtime during a rolling update or scaling down.
 

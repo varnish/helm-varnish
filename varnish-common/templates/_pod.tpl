@@ -105,7 +105,7 @@ topologySpreadConstraints:
 
 {{/*
 Sets up terminationGracePeriodSeconds if set explicitly (0 included). Fails when
-a delayed shutdown is configured and the grace period is unset or shorter than
+a delayed shutdown is configured and the grace period is unset or not longer than
 the delay: the sleep, the mempool wait after draining, or shutdown_delay.
 */}}
 {{- define "varnish-common.terminationGracePeriodSeconds" -}}
@@ -124,8 +124,8 @@ the delay: the sleep, the mempool wait after draining, or shutdown_delay.
     {{- $delayKey = "server.delayedShutdown.shutdownDelay.seconds" }}
     {{- $delay = $ds.shutdownDelay.seconds }}
   {{- end }}
-  {{- if or (not (include "varnish-common.isSet" $grace)) (lt (float64 $grace) (float64 $delay)) }}
-    {{- fail (printf "'server.delayedShutdown.method' %q needs 'server.terminationGracePeriodSeconds' set to at least '%s' (%v), or Kubernetes kills the Pod before the delay ends" $ds.method $delayKey $delay) }}
+  {{- if or (not (include "varnish-common.isSet" $grace)) (le (float64 $grace) (float64 $delay)) }}
+    {{- fail (printf "'server.delayedShutdown.method' %q needs 'server.terminationGracePeriodSeconds' set above '%s' (%v), or Kubernetes kills the Pod before varnishd can shut down" $ds.method $delayKey $delay) }}
   {{- end }}
 {{- end }}
 {{- if include "varnish-common.isSet" $grace }}

@@ -608,7 +608,7 @@ server:
   # seconds) applies; `0` is rendered as is.
   #
   # When `server.delayedShutdown.method` is not "none", this value must be set, and
-  # rendering fails if it is shorter than the delay:
+  # rendering fails if it is not longer than the delay:
   # `server.delayedShutdown.sleep.seconds`, `server.delayedShutdown.mempool.waitSeconds`
   # or `server.delayedShutdown.shutdownDelay.seconds`. Set it higher than the **maximum**
   # time (in seconds) it takes Varnish Enterprise to fully shut down after a delayed
