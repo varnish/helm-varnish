@@ -235,8 +235,6 @@ spec:
           volumeMounts:
             - name: golden-varnish-vsm
               mountPath: /var/lib/varnish
-            - name: golden-config-shared
-              mountPath: /etc/varnish/shared
       initContainers:
         - name: varnish-cache-secret
           securityContext:

@@ -574,8 +574,6 @@ Declares the Varnish NCSA container
   volumeMounts:
     - name: {{ .Release.Name }}-varnish-vsm
       mountPath: /var/lib/varnish
-    - name: {{ .Release.Name }}-config-shared
-      mountPath: /etc/varnish/shared
     {{- if .Values.server.varnishncsa.extraVolumeMounts }}
     {{- $tp := kindOf .Values.server.varnishncsa.extraVolumeMounts }}
     {{- if eq $tp "string" }}
@@ -605,8 +603,6 @@ Declares the Varnish Otel container
   volumeMounts:
     - name: {{ .Release.Name }}-varnish-vsm
       mountPath: /var/lib/varnish
-    - name: {{ .Release.Name }}-config-shared
-      mountPath: /etc/varnish/shared
 {{- end }}
 {{- end }}
 

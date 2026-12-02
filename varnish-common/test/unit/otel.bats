@@ -85,7 +85,7 @@ chart=$(chart_name)
     [ "${actual}" = "/var/lib/varnish" ]
 }
 
-@test "Deployment/otel: mounts config-shared volume" {
+@test "Deployment/otel: does not mount the config-shared volume" {
     cd "$(chart_dir)"
     local object=$((helm template \
         --set 'server.otel.enabled=true' \
@@ -93,11 +93,12 @@ chart=$(chart_name)
         --show-only templates/deployment.yaml \
         . || render_failed) | tee -a /dev/stderr)
 
+    # varnish-otel only reads the shared memory log, not the varnishd secret
     local actual=$(echo "$object" |
-        yq -r '.spec.template.spec.containers[] | select(.name == "'"${chart}"'-otel") | .volumeMounts[] | select(.mountPath == "/etc/varnish/shared") | .mountPath' |
+        yq -r -o=json -I=0 '[.spec.template.spec.containers[] | select(.name == "'"${chart}"'-otel") | .volumeMounts[].mountPath]' |
         tee -a /dev/stderr)
 
-    [ "${actual}" = "/etc/varnish/shared" ]
+    [ "${actual}" = '["/var/lib/varnish"]' ]
 }
 
 @test "Deployment/otel: uses the server image" {
