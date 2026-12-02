@@ -43,51 +43,77 @@ Values are now validated against `values.schema.json`, and unknown keys are reje
 
 ### Changed
 
+#### varnishd command line, parameters and VCL
+
 - (Enterprise) With default values, varnishd no longer gets `-s mse` and uses its default storage. Set `server.mse4.enabled: true` to use MSE4.
 - `thread_pool_timeout` is no longer set by default. It was 120 (from `server.threadTimeout`); varnishd's default, 300, now applies. Set `server.parameters.threadPoolTimeout: 120` to keep the old value.
 - Setting the same parameter twice in `server.parameters` with different spellings (e.g., `threadPoolMin` and `thread_pool_min`) fails rendering. Before, both were passed to varnishd.
-- (Enterprise) `server.agent.persistence.enabled` is ignored when `server.agent.enabled` is false: a StatefulSet no longer gets the agent PersistentVolumeClaim, and a Deployment or DaemonSet no longer fails rendering. Since `volumeClaimTemplates` can't change on an existing StatefulSet, turning the agent on or off with persistence enabled now requires deleting the StatefulSet (`kubectl delete statefulset --cascade=orphan`) before upgrading.
 - The varnish container no longer gets the `VARNISH_TLS_CFG` environment variable, and in Enterprise no longer gets `MSE4_CONFIG`, `VARNISH_STORAGE_BACKEND` or `MSE_MEMORY_TARGET`. The chart sets the varnishd command line itself, with the TLS and MSE4 settings as arguments, so these variables had no effect. Set them in `server.extraEnvs` if your own scripts need them.
+- Array values in `server.parameters` only accept strings.
+- `server.extraListens[].user` and `group` only accept names. varnishd does not accept numeric IDs, and the Pod failed to start.
+- `null` is rejected in `server.vcls.routes[].name`, `server.vcls.routes[].hostnames`, `server.ingress.hosts[].paths` and `extraManifests[].checksum`. Leave the key out instead.
+
+#### Shutdown
+
 - `server.terminationGracePeriodSeconds` defaults to null instead of `0`, and `0` is now rendered. Before, `0` meant unset; set `null` to keep the Kubernetes default (30 seconds).
 - Rendering fails when `server.delayedShutdown.method` is not `none` and `server.terminationGracePeriodSeconds` is unset or not longer than the delay: `sleep.seconds` for `sleep`, `mempool.waitSeconds` for `mempool`, `shutdownDelay.seconds` for `shutdown_delay`. Set the grace period above the delay.
+- `server.delayedShutdown.sleep.seconds`, `mempool.pollSeconds`, `mempool.waitSeconds` and (Enterprise) `shutdownDelay.seconds` only accept non-negative numbers, or strings holding one (`"0.5"`). Write `90` instead of `90s`.
+
+#### Replicas, autoscaling and PodDisruptionBudget
+
+- `server.replicas` only accepts integers. A quoted number (`replicas: "3"`) or `--set-string` is rejected.
 - `server.autoscaling.minReplicas` defaults to null, which uses `server.replicas` as the HorizontalPodAutoscaler minimum. In Varnish Enterprise, this replaces `"-"`, which is rejected: leave the key out or set null. In Varnish Cache, the default was `1`; set `minReplicas: 1` to keep the old minimum.
+- `server.autoscaling.behavior` and `server.autoscaling.metrics` default to `{}` and `[]` instead of `""`, and only accept an object and an array of objects. The template string form is gone: write them as YAML, without the `|`.
+- Rendering fails when `server.autoscaling.enabled` is true and `server.kind` is `DaemonSet`. The HorizontalPodAutoscaler could not scale a DaemonSet; set `autoscaling.enabled: false`.
+- Rendering fails when `server.autoscaling.enabled` is true and the HorizontalPodAutoscaler minimum is above `server.autoscaling.maxReplicas`, or when the minimum comes from `server.replicas` and is `0`. The API server rejected both.
+- `server.pdb.minAvailable` and `server.pdb.maxUnavailable` default to null instead of `""`, and only accept an integer, a percentage from `0%` to `100%`, or null. Replace `""` with null, and quoted numbers with numbers.
+- `server.pdb.minAvailable` and `maxUnavailable` reject negative numbers, and rendering fails when both are set, which the API server rejects.
+
+#### Ports, Service, Ingress and NetworkPolicy
+
+- Ports (`server.http.port`, `server.tls.port`, `hostPort`, `nodePort`, `server.extraListens[].port`, the `server.service` ports and (Enterprise) `server.agent.autoRemove.vcli.internal.port`) only accept integers from 1 to 65535. Quoted ports in values files (`port: "8080"`) and `--set-string` are rejected; write `port: 8080` and use `--set`. `server.service.extraServices[].targetPort` also accepts a port name.
 - Varnish Cache: `server.service.internalTrafficPolicy` defaults to `""` instead of `Cluster`, like Varnish Enterprise. The field is no longer rendered, and Kubernetes applies its default, `Cluster`.
-- `server.varnishncsa.extraArgs` defaults to `[]` instead of `["-c"]`. varnishncsa logs client requests by default, so the output is the same.
 - `server.service.externalTrafficPolicy` is only rendered when `server.service.type` is `NodePort` or `LoadBalancer`. The API server rejects it for other types.
 - Rendering fails when the Service is enabled but neither `server.http.enabled` nor `server.tls.enabled` is true, instead of producing a Service without ports that the API server rejects.
-- A `tcpSocket` handler in `server.startupProbe`, `server.readinessProbe` or `server.livenessProbe` is rendered as given. Before, its port was replaced with `server.http.port`; leave `tcpSocket` out to keep that.
-- Rendering fails when `server.autoscaling.enabled` is true and `server.kind` is `DaemonSet`. The HorizontalPodAutoscaler could not scale a DaemonSet; set `autoscaling.enabled: false`.
-- Rendering fails when `global.labels` or `global.podLabels` changes a selector label (`app.kubernetes.io/name`, `app.kubernetes.io/instance`), or when `global.podAnnotations` changes a `checksum/...` annotation. Before, a selector label changed through `global.podLabels` made the API server reject the workload, since its Pods no longer matched its selector, and a changed checksum stopped the Pods from restarting on a configuration change. `global.labels` is checked too, so the workload and its Pods keep the same selector labels.
-- Rendering fails when `server.startupProbe`, `server.readinessProbe` or `server.livenessProbe` has more than one of `exec`, `grpc`, `tcpSocket` and `httpGet`, which the API server rejected. Keep one and set the others to null.
-- The varnishncsa and OTEL containers no longer mount the `<release>-config-shared` volume at `/etc/varnish/shared`. It now holds the varnishd secret, which they don't need; add it back with `server.varnishncsa.extraVolumeMounts` if your setup reads that directory.
 - `null` items are rejected in `server.networkPolicy.extraIngress`, `server.networkPolicy.extraEgress` and `server.ingress.tls`. A null rule most likely allowed all traffic, and a null TLS item failed rendering.
-- `null` is rejected in `server.vcls.routes[].name`, `server.vcls.routes[].hostnames`, `server.ingress.hosts[].paths` and `extraManifests[].checksum`. Leave the key out instead.
-- (Enterprise) `server.licenseSecret` defaults to `""` instead of null.
-- (Enterprise) `server.mse4.persistence.accessModes` and `server.agent.persistence.accessModes` need at least one of `ReadWriteOnce`, `ReadOnlyMany`, `ReadWriteMany` or `ReadWriteOncePod`. The API server rejected a PersistentVolumeClaim without access modes.
-- `server.extraListens[].user` and `group` only accept names. varnishd does not accept numeric IDs, and the Pod failed to start.
-- (Enterprise) `server.agent.autoRemove.vcli.username` and `password` only accept strings. Quote numeric credentials in values files (`password: "0123"`) or pass them with `--set-string`. A YAML number was rendered differently from what was written (`0123` became `83`).
-- `server.delayedShutdown.sleep.seconds`, `mempool.pollSeconds`, `mempool.waitSeconds` and (Enterprise) `shutdownDelay.seconds` only accept non-negative numbers, or strings holding one (`"0.5"`). Write `90` instead of `90s`.
-- An object value in the object form of `server.extraEnvs` (and the other `extraEnvs`) must be `{valueFrom: ...}`, and is rendered as a `valueFrom` variable. Before, it was rendered as text (`map[valueFrom:...]`).
-- Array values in `server.parameters` only accept strings.
-- `server.pdb.minAvailable` and `maxUnavailable` reject negative numbers, and rendering fails when both are set, which the API server rejects.
-- Ports (`server.http.port`, `server.tls.port`, `hostPort`, `nodePort`, `server.extraListens[].port`, the `server.service` ports and (Enterprise) `server.agent.autoRemove.vcli.internal.port`) only accept integers from 1 to 65535. Quoted ports in values files (`port: "8080"`) and `--set-string` are rejected; write `port: 8080` and use `--set`. `server.service.extraServices[].targetPort` also accepts a port name.
-- `server.replicas` only accepts integers. A quoted number (`replicas: "3"`) or `--set-string` is rejected.
-- (Enterprise) `cluster.primaries` and `cluster.fallback` only accept integers or null. A quoted number, `--set-string` or `""` is rejected; unset them with null or by leaving them out.
-- `server.pdb.minAvailable` and `server.pdb.maxUnavailable` default to null instead of `""`, and only accept an integer, a percentage from `0%` to `100%`, or null. Replace `""` with null, and quoted numbers with numbers.
+
+#### Probes
+
+- A `tcpSocket` handler in `server.startupProbe`, `server.readinessProbe` or `server.livenessProbe` is rendered as given. Before, its port was replaced with `server.http.port`; leave `tcpSocket` out to keep that.
+- Rendering fails when `server.startupProbe`, `server.readinessProbe` or `server.livenessProbe` has more than one of `exec`, `grpc`, `tcpSocket` and `httpGet`, which the API server rejected. Keep one and set the others to null.
 - An empty string is rejected in `server.startupProbe`, `server.readinessProbe` and `server.livenessProbe` and their `httpGet`. Replace `--set server.<probe>=` with `--set server.<probe>=false` to disable a probe, and `--set server.<probe>.httpGet=` with `--set-json 'server.<probe>.httpGet={}'` (or `--set server.<probe>.httpGet.path=/`) to use `httpGet`.
-- `server.varnishncsa.extraArgs` only accepts an array. The string form was split on spaces, which broke quoted arguments; write `["-F", "%h %r"]` instead of `-F '%h %r'`.
-- `global.resources`, `global.securityContext` and the `resources` and `securityContext` of the containers only accept objects. The template string form is gone: write the YAML as an object, without the `|`. A `global` template string was ignored when the chart is a subchart. To drop a key of the `global.securityContext` default, set it to null (`runAsUser: null`).
-- `global.labels`, `global.annotations`, `global.podLabels` and `global.podAnnotations` only accept objects. The template string form, which was ignored when the chart is a subchart, is gone: write the values literally.
-- `server.strategy` and `server.updateStrategy` only accept objects. The template string form is gone, and `--set server.strategy=` (empty) is rejected: use `--set server.strategy=null` to clear it.
-- `server.nodeSelector` only accepts a map of strings, and `server.tolerations` an array of objects. The template string form is gone. Pass boolean-looking node labels with `--set-string` or quote them (`gpu: "true"`): Kubernetes only accepts strings.
-- The `labels` and `annotations` of `server.service`, `server.ingress`, `serviceAccount` and (Enterprise) the `server.mse4.persistence` and `server.agent.persistence` PersistentVolumeClaims only accept objects. The template string form is gone: write per-release values (an IAM role ARN, an external-dns hostname) literally in the release's values file.
+
+#### Scheduling and rollout
+
 - `server.affinity` defaults to null, which renders the same podAntiAffinity as before (one Pod of the release per node), and only accepts an object, `false` or null. The template string form is gone, and `""` no longer disables affinity: use `false` or `{}`. In `podAffinity` and `podAntiAffinity`, a term without `labelSelector` now selects the Pods of the release, so a custom affinity no longer needs the release name.
 - `server.topologySpreadConstraints` only accepts an array of objects. The template string form is gone; a constraint without `labelSelector` already selects the Pods of the release.
-- `server.autoscaling.behavior` and `server.autoscaling.metrics` default to `{}` and `[]` instead of `""`, and only accept an object and an array of objects. The template string form is gone: write them as YAML, without the `|`.
+- `server.nodeSelector` only accepts a map of strings, and `server.tolerations` an array of objects. The template string form is gone. Pass boolean-looking node labels with `--set-string` or quote them (`gpu: "true"`): Kubernetes only accepts strings.
+- `server.strategy` and `server.updateStrategy` only accept objects. The template string form is gone, and `--set server.strategy=` (empty) is rejected: use `--set server.strategy=null` to clear it.
+
+#### Labels, annotations, resources and security contexts
+
+- Label and annotation values must be strings, as in the Kubernetes API: quote `true`, `false` and numbers (e.g., `prometheus.io/port: "9273"`). Before, they rendered unquoted and the API server rejected the object at install time.
+- `global.labels`, `global.annotations`, `global.podLabels` and `global.podAnnotations` only accept objects. The template string form, which was ignored when the chart is a subchart, is gone: write the values literally.
+- The `labels` and `annotations` of `server.service`, `server.ingress`, `serviceAccount` and (Enterprise) the `server.mse4.persistence` and `server.agent.persistence` PersistentVolumeClaims only accept objects. The template string form is gone: write per-release values (an IAM role ARN, an external-dns hostname) literally in the release's values file.
+- Rendering fails when `global.labels` or `global.podLabels` changes a selector label (`app.kubernetes.io/name`, `app.kubernetes.io/instance`), or when `global.podAnnotations` changes a `checksum/...` annotation. Before, a selector label changed through `global.podLabels` made the API server reject the workload, since its Pods no longer matched its selector, and a changed checksum stopped the Pods from restarting on a configuration change. `global.labels` is checked too, so the workload and its Pods keep the same selector labels.
+- `global.resources`, `global.securityContext` and the `resources` and `securityContext` of the containers only accept objects. The template string form is gone: write the YAML as an object, without the `|`. A `global` template string was ignored when the chart is a subchart. To drop a key of the `global.securityContext` default, set it to null (`runAsUser: null`).
+
+#### Environment variables and sidecars
+
 - The `extraEnvs` keys and `server.otel.env` only accept an object or an array of objects. The template string form is gone: write the variables as an array, and use `valueFrom.fieldRef` for the namespace or Pod name.
 - The `extraEnvs` keys default to null instead of `{}`, like `server.otel.env`, so an array no longer logs `cannot overwrite table with non table`.
-- Label and annotation values must be strings, as in the Kubernetes API: quote `true`, `false` and numbers (e.g., `prometheus.io/port: "9273"`). Before, they rendered unquoted and the API server rejected the object at install time.
-- Rendering fails when `server.autoscaling.enabled` is true and the HorizontalPodAutoscaler minimum is above `server.autoscaling.maxReplicas`, or when the minimum comes from `server.replicas` and is `0`. The API server rejected both.
+- An object value in the object form of `server.extraEnvs` (and the other `extraEnvs`) must be `{valueFrom: ...}`, and is rendered as a `valueFrom` variable. Before, it was rendered as text (`map[valueFrom:...]`).
+- `server.varnishncsa.extraArgs` defaults to `[]` instead of `["-c"]`. varnishncsa logs client requests by default, so the output is the same.
+- `server.varnishncsa.extraArgs` only accepts an array. The string form was split on spaces, which broke quoted arguments; write `["-F", "%h %r"]` instead of `-F '%h %r'`.
+- The varnishncsa and OTEL containers no longer mount the `<release>-config-shared` volume at `/etc/varnish/shared`. It now holds the varnishd secret, which they don't need; add it back with `server.varnishncsa.extraVolumeMounts` if your setup reads that directory.
+
+#### Enterprise: agent, MSE4, cluster and license
+
+- (Enterprise) `server.agent.persistence.enabled` is ignored when `server.agent.enabled` is false: a StatefulSet no longer gets the agent PersistentVolumeClaim, and a Deployment or DaemonSet no longer fails rendering. Since `volumeClaimTemplates` can't change on an existing StatefulSet, turning the agent on or off with persistence enabled now requires deleting the StatefulSet (`kubectl delete statefulset --cascade=orphan`) before upgrading.
+- (Enterprise) `server.agent.autoRemove.vcli.username` and `password` only accept strings. Quote numeric credentials in values files (`password: "0123"`) or pass them with `--set-string`. A YAML number was rendered differently from what was written (`0123` became `83`).
+- (Enterprise) `server.mse4.persistence.accessModes` and `server.agent.persistence.accessModes` need at least one of `ReadWriteOnce`, `ReadOnlyMany`, `ReadWriteMany` or `ReadWriteOncePod`. The API server rejected a PersistentVolumeClaim without access modes.
+- (Enterprise) `cluster.primaries` and `cluster.fallback` only accept integers or null. A quoted number, `--set-string` or `""` is rejected; unset them with null or by leaving them out.
+- (Enterprise) `server.licenseSecret` defaults to `""` instead of null.
 
 ### Fixed
 
