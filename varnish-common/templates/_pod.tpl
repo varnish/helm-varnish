@@ -240,13 +240,13 @@ httpGet (whose port is replaced), or with an added tcpSocket.
   tcpSocket:
     port: {{ .Values.server.http.port }}
   {{- else }}
+  {{- $httpGet := dict }}
+  {{- if kindIs "map" $probe.httpGet }}
+    {{- $httpGet = omit $probe.httpGet "port" }}
+  {{- end }}
   httpGet:
     port: {{ .Values.server.http.port }}
-    {{- if or (empty $probe.httpGet) (not (hasKey $probe.httpGet "path")) }}
-    path: /
-    {{- else }}
-    {{- toYaml (omit $probe.httpGet "port") | nindent 4 -}}
-    {{ end }}
+    {{- toYaml (merge $httpGet (dict "path" "/")) | nindent 4 }}
   {{- end }}
   {{- toYaml (omit $probe "httpGet") | nindent 2 }}
 {{- end }}

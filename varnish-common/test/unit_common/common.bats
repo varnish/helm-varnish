@@ -1721,6 +1721,24 @@ backend release-name {
     [ "${actual}" == '{"httpGet":{"port":6081,"httpHeaders":[{"name":"X-Health-Check","value":1}],"path":"/healthz"},"failureThreshold":6,"initialDelaySeconds":10,"periodSeconds":20,"successThreshold":2,"timeoutSeconds":2}' ]
 }
 
+@test "${kind}/readinessProbe: httpGet without a path keeps its other fields" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.readinessProbe.httpGet.scheme=HTTPS' \
+        --set 'server.readinessProbe.httpGet.httpHeaders[0].name=Host' \
+        --set 'server.readinessProbe.httpGet.httpHeaders[0].value=example.com' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+            .readinessProbe.httpGet' | tee -a /dev/stderr)
+
+    [ "${actual}" == '{"port":6081,"httpHeaders":[{"name":"Host","value":"example.com"}],"path":"/","scheme":"HTTPS"}' ]
+}
+
 @test "${kind}/readinessProbe: cannot override port in httpGet" {
     cd "$(chart_dir)"
 
