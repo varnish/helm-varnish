@@ -57,6 +57,7 @@ Values are now validated against `values.schema.json`, and unknown keys are reje
 - Rendering fails when the Service is enabled but neither `server.http.enabled` nor `server.tls.enabled` is true, instead of producing a Service without ports that the API server rejects.
 - A `tcpSocket` handler in `server.startupProbe`, `server.readinessProbe` or `server.livenessProbe` is rendered as given. Before, its port was replaced with `server.http.port`; leave `tcpSocket` out to keep that.
 - Rendering fails when `server.autoscaling.enabled` is true and `server.kind` is `DaemonSet`. The HorizontalPodAutoscaler could not scale a DaemonSet; set `autoscaling.enabled: false`.
+- Rendering fails when `global.labels` or `global.podLabels` changes a selector label (`app.kubernetes.io/name`, `app.kubernetes.io/instance`), or when `global.podAnnotations` changes a `checksum/...` annotation. Before, the Pods no longer matched the workload's selector and the API server rejected it, or the Pods stopped restarting on a configuration change.
 
 ### Fixed
 

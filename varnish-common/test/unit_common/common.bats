@@ -318,6 +318,64 @@ release-namespace: {{ .Release.Namespace }}
     [ "${actual}" == '["checksum/release-name-vcl","hello"]' ]
 }
 
+@test "${kind}: global.podLabels cannot change a selector label" {
+    cd "$(chart_dir)"
+
+    run --separate-stderr helm template \
+        --set "server.kind=${kind}" \
+        --set 'global.podLabels.app\.kubernetes\.io/name=other' \
+        --namespace default \
+        --show-only ${template} \
+        .
+    [ "$status" -ne 0 ]
+    [[ "$stderr" == *"'global.podLabels' cannot set 'app.kubernetes.io/name', it is managed by the chart"* ]]
+}
+
+@test "${kind}: global.labels cannot change a selector label" {
+    cd "$(chart_dir)"
+
+    run --separate-stderr helm template \
+        --set "server.kind=${kind}" \
+        --set 'global.labels.app\.kubernetes\.io/instance=other' \
+        --namespace default \
+        --show-only ${template} \
+        .
+    [ "$status" -ne 0 ]
+    [[ "$stderr" == *"'global.labels' cannot set 'app.kubernetes.io/instance', it is managed by the chart"* ]]
+}
+
+@test "${kind}: global.podAnnotations cannot change a checksum annotation" {
+    cd "$(chart_dir)"
+
+    run --separate-stderr helm template \
+        --set "server.kind=${kind}" \
+        --set 'global.podAnnotations.checksum/release-name-vcl=other' \
+        --set-string 'server.vclConfig=vcl 4.1;' \
+        --namespace default \
+        --show-only ${template} \
+        .
+    [ "$status" -ne 0 ]
+    [[ "$stderr" == *"'global.podAnnotations' cannot set 'checksum/release-name-vcl', it is managed by the chart"* ]]
+}
+
+@test "${kind}: global.labels can change the other default labels" {
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set "server.kind=${kind}" \
+        --set-string 'global.labels.app\.kubernetes\.io/version=custom' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local actual=$(echo "$object" |
+        yq -r '.metadata.labels."app.kubernetes.io/version"' |
+            tee -a /dev/stderr)
+
+    [ "${actual}" == "custom" ]
+}
+
 @test "${kind}: inherits default selector labels" {
     cd "$(chart_dir)"
 

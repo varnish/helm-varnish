@@ -38,7 +38,7 @@ Sets up Pod annotations
 {{- end }}
 {{- end }}
 {{- end }}
-{{- include "varnish-common.globalMetadata" (dict "context" . "name" "annotations" "key" "podAnnotations" "defaults" $checksum) }}
+{{- include "varnish-common.globalMetadata" (dict "context" . "name" "annotations" "key" "podAnnotations" "defaults" $checksum "protected" $checksum) }}
 {{- end }}
 
 {{/*
