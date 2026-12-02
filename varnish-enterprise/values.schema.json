@@ -220,11 +220,17 @@
         },
         "annotations": {
           "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
           "default": {},
           "description": "Applies extra annotations to the Varnish Enterprise workload (the Deployment, StatefulSet or DaemonSet).\n\nTo apply annotations on the Pods, use `global.podAnnotations`.\n"
         },
         "podAnnotations": {
           "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
           "default": {},
           "description": "Applies extra annotations to the Varnish Enterprise Pods.\n\nTo apply annotations on the workload, use `global.annotations`.\n",
           "examples": [
@@ -238,11 +244,17 @@
         },
         "labels": {
           "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
           "default": {},
           "description": "Applies extra labels to the Varnish Enterprise workload (the Deployment, StatefulSet or DaemonSet).\n\nTo apply labels on the Pods, use `global.podLabels`.\n"
         },
         "podLabels": {
           "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
           "default": {},
           "description": "Applies extra labels to the Varnish Enterprise Pods.\n\nTo apply labels on the workload, use `global.labels`.\n",
           "examples": [
@@ -336,11 +348,17 @@
         },
         "labels": {
           "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
           "default": {},
           "description": "Applies extra labels to the service account.\n"
         },
         "annotations": {
           "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
           "default": {},
           "description": "Applies extra annotations to the service account.\n"
         },
@@ -705,11 +723,17 @@
                 },
                 "labels": {
                   "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  },
                   "default": {},
                   "description": "Sets the extra labels for the PersistentVolumeClaim for MSE4.\n"
                 },
                 "annotations": {
                   "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  },
                   "default": {},
                   "description": "Sets the extra annotations for the PersistentVolumeClaim for MSE4.\n"
                 },
@@ -1058,11 +1082,17 @@
             },
             "labels": {
               "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
               "default": {},
               "description": "Applies extra labels to the Service.\n"
             },
             "annotations": {
               "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
               "default": {},
               "description": "Applies extra annotations to the Service.\n"
             },
@@ -1208,11 +1238,17 @@
             },
             "labels": {
               "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
               "default": {},
               "description": "Applies extra labels to the Ingress.\n"
             },
             "annotations": {
               "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
               "default": {},
               "description": "Applies extra annotations to the Ingress.\n"
             },
@@ -1820,11 +1856,17 @@
                 },
                 "labels": {
                   "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  },
                   "default": {},
                   "description": "Sets the extra labels for the PersistentVolumeClaim for Varnish Controller Agent.\n"
                 },
                 "annotations": {
                   "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  },
                   "default": {},
                   "description": "Sets the extra annotations for the PersistentVolumeClaim for Varnish Controller Agent.\n"
                 },

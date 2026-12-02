@@ -212,6 +212,9 @@ properties:
 
       annotations:
         type: object
+        additionalProperties:
+          type: string
+        x-type-label: object
         default: {}
         x-since:
           enterprise: v1.5.0
@@ -222,6 +225,9 @@ properties:
 
       podAnnotations:
         type: object
+        additionalProperties:
+          type: string
+        x-type-label: object
         default: {}
         x-since:
           enterprise: v1.5.0
@@ -239,6 +245,9 @@ properties:
 
       labels:
         type: object
+        additionalProperties:
+          type: string
+        x-type-label: object
         default: {}
         x-since:
           enterprise: v1.5.0
@@ -249,6 +258,9 @@ properties:
 
       podLabels:
         type: object
+        additionalProperties:
+          type: string
+        x-type-label: object
         default: {}
         x-since:
           enterprise: v1.5.0
@@ -356,12 +368,18 @@ properties:
 
       labels:
         type: object
+        additionalProperties:
+          type: string
+        x-type-label: object
         default: {}
         description: |
           Applies extra labels to the service account.
 
       annotations:
         type: object
+        additionalProperties:
+          type: string
+        x-type-label: object
         default: {}
         description: |
           Applies extra annotations to the service account.
@@ -777,12 +795,18 @@ properties:
 
               labels:
                 type: object
+                additionalProperties:
+                  type: string
+                x-type-label: object
                 default: {}
                 description: |
                   Sets the extra labels for the PersistentVolumeClaim for MSE4.
 
               annotations:
                 type: object
+                additionalProperties:
+                  type: string
+                x-type-label: object
                 default: {}
                 description: |
                   Sets the extra annotations for the PersistentVolumeClaim for MSE4.
@@ -1152,12 +1176,18 @@ properties:
 
           labels:
             type: object
+            additionalProperties:
+              type: string
+            x-type-label: object
             default: {}
             description: |
               Applies extra labels to the Service.
 
           annotations:
             type: object
+            additionalProperties:
+              type: string
+            x-type-label: object
             default: {}
             description: |
               Applies extra annotations to the Service.
@@ -1301,12 +1331,18 @@ properties:
 
           labels:
             type: object
+            additionalProperties:
+              type: string
+            x-type-label: object
             default: {}
             description: |
               Applies extra labels to the Ingress.
 
           annotations:
             type: object
+            additionalProperties:
+              type: string
+            x-type-label: object
             default: {}
             description: |
               Applies extra annotations to the Ingress.
@@ -1929,12 +1965,18 @@ properties:
 
               labels:
                 type: object
+                additionalProperties:
+                  type: string
+                x-type-label: object
                 default: {}
                 description: |
                   Sets the extra labels for the PersistentVolumeClaim for Varnish Controller Agent.
 
               annotations:
                 type: object
+                additionalProperties:
+                  type: string
+                x-type-label: object
                 default: {}
                 description: |
                   Sets the extra annotations for the PersistentVolumeClaim for Varnish Controller Agent.

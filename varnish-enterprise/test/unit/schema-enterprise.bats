@@ -134,3 +134,12 @@ load _helpers
   schema_accepts -f "${values}"
   [[ "$output" == *'- "1000000"'* ]]
 }
+
+@test "Schema: PersistentVolumeClaim label and annotation values are strings" {
+  local k
+  for k in server.mse4.persistence.labels server.mse4.persistence.annotations \
+    server.agent.persistence.labels server.agent.persistence.annotations; do
+    schema_rejects "at '/${k//.//}/x'" --set "${k}.x=1"
+    schema_accepts --set-string "${k}.x=1"
+  done
+}

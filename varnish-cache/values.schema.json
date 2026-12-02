@@ -220,11 +220,17 @@
         },
         "annotations": {
           "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
           "default": {},
           "description": "Applies extra annotations to the Varnish Cache workload (the Deployment, StatefulSet or DaemonSet).\n\nTo apply annotations on the Pods, use `global.podAnnotations`.\n"
         },
         "podAnnotations": {
           "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
           "default": {},
           "description": "Applies extra annotations to the Varnish Cache Pods.\n\nTo apply annotations on the workload, use `global.annotations`.\n",
           "examples": [
@@ -238,11 +244,17 @@
         },
         "labels": {
           "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
           "default": {},
           "description": "Applies extra labels to the Varnish Cache workload (the Deployment, StatefulSet or DaemonSet).\n\nTo apply labels on the Pods, use `global.podLabels`.\n"
         },
         "podLabels": {
           "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
           "default": {},
           "description": "Applies extra labels to the Varnish Cache Pods.\n\nTo apply labels on the workload, use `global.labels`.\n",
           "examples": [
@@ -284,11 +296,17 @@
         },
         "labels": {
           "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
           "default": {},
           "description": "Applies extra labels to the service account.\n"
         },
         "annotations": {
           "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
           "default": {},
           "description": "Applies extra annotations to the service account.\n"
         },
@@ -907,11 +925,17 @@
             },
             "labels": {
               "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
               "default": {},
               "description": "Applies extra labels to the Service.\n"
             },
             "annotations": {
               "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
               "default": {},
               "description": "Applies extra annotations to the Service.\n"
             },
@@ -1057,11 +1081,17 @@
             },
             "labels": {
               "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
               "default": {},
               "description": "Applies extra labels to the Ingress.\n"
             },
             "annotations": {
               "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
               "default": {},
               "description": "Applies extra annotations to the Ingress.\n"
             },

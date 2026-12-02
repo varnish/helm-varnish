@@ -603,3 +603,14 @@ EOT
   schema_accepts --set server.extraEnvs.B=2
   [[ "$output" == *'name: "B"'* ]]
 }
+
+@test "Schema: label and annotation values are strings" {
+  local k
+  for k in global.labels global.annotations global.podLabels global.podAnnotations \
+    server.service.labels server.service.annotations server.ingress.labels server.ingress.annotations \
+    serviceAccount.labels serviceAccount.annotations; do
+    schema_rejects "at '/${k//.//}/x'" --set "${k}.x=true"
+    schema_rejects "at '/${k//.//}/x'" --set "${k}.x=9131"
+    schema_accepts --set-string "${k}.x=true"
+  done
+}

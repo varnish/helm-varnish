@@ -86,6 +86,7 @@ Values are now validated against `values.schema.json`, and unknown keys are reje
 - `server.autoscaling.behavior` and `server.autoscaling.metrics` default to `{}` and `[]` instead of `""`, and only accept an object and an array of objects. The template string form is gone: write them as YAML, without the `|`.
 - The `extraEnvs` keys and `server.otel.env` only accept an object or an array of objects. The template string form is gone: write the variables as an array, and use `valueFrom.fieldRef` for the namespace or Pod name.
 - The `extraEnvs` keys default to null instead of `{}`, like `server.otel.env`, so an array no longer logs `cannot overwrite table with non table`.
+- Label and annotation values must be strings, as in the Kubernetes API: quote `true`, `false` and numbers (e.g., `prometheus.io/port: "9273"`). Before, they rendered unquoted and the API server rejected the object at install time.
 
 ### Fixed
 

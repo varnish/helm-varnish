@@ -89,7 +89,7 @@ metadata:
     deploy-label: x
     helm.sh/chart: varnish-cache-CHART_VERSION
   annotations:
-    deploy-annotation: true
+    deploy-annotation: "y"
 spec:
   selector:
     matchLabels:
