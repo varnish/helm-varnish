@@ -220,11 +220,14 @@ Renders `<fieldName>: <map>`: <section>.<fieldName> merged with global.<fieldNam
 {{- end }}
 
 {{/*
-Stringifies a number, without the float notation YAML integers get (1000000 -> "1000000", not "1e+06").
+Stringifies a number, without the float notation YAML numbers get
+(1000000 -> "1000000", not "1e+06"; 1234567.5 -> "1234567.5", not "1.2345675e+06").
 */}}
 {{- define "varnish-common.intString" }}
 {{- if and (kindIs "float64" .) (eq . (floor .)) }}
 {{- int64 . }}
+{{- else if kindIs "float64" . }}
+{{- toJson . }}
 {{- else }}
 {{- . }}
 {{- end }}

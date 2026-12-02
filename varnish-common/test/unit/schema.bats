@@ -514,6 +514,21 @@ EOT
   [[ "$output" != *"e+06"* ]]
 }
 
+@test "Schema: large non-integer numbers from values files are not rendered in scientific notation" {
+  local values="${BATS_TEST_TMPDIR}/values.yaml"
+  cat > "${values}" <<EOT
+server:
+  parameters:
+    defaultGrace: 1234567.5
+  extraEnvs:
+    BIG: 1234567.5
+EOT
+  schema_accepts -f "${values}"
+  [[ "$output" == *"default_grace=1234567.5"* ]]
+  [[ "$output" == *'value: "1234567.5"'* ]]
+  [[ "$output" != *"e+06"* ]]
+}
+
 @test "Schema: extraEnvs object values are scalars or valueFrom" {
   local values="${BATS_TEST_TMPDIR}/values.yaml"
   printf 'server:\n  extraEnvs:\n    POD:\n      valueFrom:\n        fieldRef:\n          fieldPath: metadata.name\n' > "${values}"
