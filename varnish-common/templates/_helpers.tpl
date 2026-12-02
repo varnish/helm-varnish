@@ -185,17 +185,21 @@ Sets up the NATS server
 {{- end }}
 
 {{/*
-Sets extra envs from either an array or an object.
+Sets extra envs from either an array or an object. In an object, a null value
+leaves the variable out.
 */}}
 {{- define "varnish-common.toEnv" }}
 {{- $tp := kindOf .envs }}
 {{- if eq $tp "map" }}
 {{- range $k, $v := .envs }}
+{{- /* null leaves the variable out */}}
+{{- if not (kindIs "invalid" $v) }}
 - name: {{ $k | quote }}
 {{- if kindIs "map" $v }}
   {{- toYaml $v | nindent 2 }}
 {{- else }}
   value: {{ include "varnish-common.intString" $v | quote }}
+{{- end }}
 {{- end }}
 {{- end }}
 {{- else if eq $tp "slice" }}
@@ -262,7 +266,11 @@ consumed by cluster_auto_dns.vcl. Varnish Enterprise only.
 {{- $extraEnvs := .Values.server.extraEnvs }}
 {{- $extraEnvNames := list }}
 {{- if kindIs "map" $extraEnvs }}
-{{- $extraEnvNames = keys $extraEnvs }}
+{{- range $name, $value := $extraEnvs }}
+{{- if not (kindIs "invalid" $value) }}
+{{- $extraEnvNames = append $extraEnvNames $name }}
+{{- end }}
+{{- end }}
 {{- else if kindIs "slice" $extraEnvs }}
 {{- range $extraEnvs }}
 {{- if kindIs "map" . }}

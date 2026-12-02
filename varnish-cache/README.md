@@ -656,7 +656,7 @@ The file mode octet for the UNIX domain socket, as a quoted string (e.g. "0700")
 
 - Type: object or array of objects
 
-Sets additional environment variables for the Varnish Cache container. The value can be set as an object or an array of objects. In the object form, a value is either a string, number or boolean, or an object with `valueFrom`. Kubernetes expands `$(VAR)` references only to variables defined earlier, and the object form is sorted by name: use the array form to control the order.
+Sets additional environment variables for the Varnish Cache container. The value can be set as an object or an array of objects. In the object form, a value is either a string, number or boolean, or an object with `valueFrom`; a null value leaves the variable out, so a values file can drop a variable set by another one. Kubernetes expands `$(VAR)` references only to variables defined earlier, and the object form is sorted by name: use the array form to control the order.
 
 For example, as an object:
 

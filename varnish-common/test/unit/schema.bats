@@ -538,6 +538,16 @@ EOT
   schema_rejects "at '/server/extraEnvs/A'" --set-json 'server.extraEnvs={"A":{"value":"x"}}'
 }
 
+@test "Schema: extraEnvs objects accept null to unset a variable from an earlier values file" {
+  local base="${BATS_TEST_TMPDIR}/base.yaml" overlay="${BATS_TEST_TMPDIR}/overlay.yaml"
+  printf 'server:\n  extraEnvs:\n    KEEP: "1"\n    DROP: "2"\n  varnishncsa:\n    extraEnvs:\n      NCSA_DROP: "3"\n  otel:\n    enabled: true\n    env:\n      OTEL_KEEP: "4"\n      OTEL_DROP: "5"\n' > "${base}"
+  printf 'server:\n  extraEnvs:\n    DROP: null\n  varnishncsa:\n    extraEnvs:\n      NCSA_DROP: null\n  otel:\n    env:\n      OTEL_DROP: null\n' > "${overlay}"
+  schema_accepts -f "${base}" -f "${overlay}"
+  [[ "$output" == *'name: "KEEP"'* ]]
+  [[ "$output" == *'name: "OTEL_KEEP"'* ]]
+  [[ "$output" != *"DROP"* ]]
+}
+
 @test "Schema: parameters accept null to unset a parameter from an earlier values file" {
   local base="${BATS_TEST_TMPDIR}/base.yaml" overlay="${BATS_TEST_TMPDIR}/overlay.yaml"
   printf 'server:\n  parameters:\n    workspaceClient: 64k\n    defaultTtl: 60\n' > "${base}"
