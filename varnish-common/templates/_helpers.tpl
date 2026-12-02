@@ -226,11 +226,12 @@ Renders `<fieldName>: <map>`: <section>.<fieldName> merged with global.<fieldNam
 {{/*
 Stringifies a number, without the float notation YAML numbers get
 (1000000 -> "1000000", not "1e+06"; 1234567.5 -> "1234567.5", not "1.2345675e+06").
+toJson prints the shortest form that reads back as the same number, and unlike
+int64 doesn't wrap beyond 2^63 (1e19 -> "10000000000000000000"). It keeps the
+exponent from 1e21 up and below 1e-6.
 */}}
 {{- define "varnish-common.intString" }}
-{{- if and (kindIs "float64" .) (eq . (floor .)) }}
-{{- int64 . }}
-{{- else if kindIs "float64" . }}
+{{- if kindIs "float64" . }}
 {{- toJson . }}
 {{- else }}
 {{- . }}

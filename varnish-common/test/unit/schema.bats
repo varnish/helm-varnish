@@ -529,6 +529,22 @@ EOT
   [[ "$output" != *"e+06"* ]]
 }
 
+@test "Schema: whole numbers beyond int64 are not wrapped" {
+  local values="${BATS_TEST_TMPDIR}/values.yaml"
+  cat > "${values}" <<EOT
+server:
+  extraEnvs:
+    HUGE: 1e19
+    NEG: -1e19
+    EDGE: 999999999999999900
+EOT
+  schema_accepts -f "${values}"
+  [[ "$output" == *'value: "10000000000000000000"'* ]]
+  [[ "$output" == *'value: "-10000000000000000000"'* ]]
+  [[ "$output" == *'value: "999999999999999900"'* ]]
+  [[ "$output" != *"9223372036854775808"* ]]
+}
+
 @test "Schema: extraEnvs object values are scalars or valueFrom" {
   local values="${BATS_TEST_TMPDIR}/values.yaml"
   printf 'server:\n  extraEnvs:\n    POD:\n      valueFrom:\n        fieldRef:\n          fieldPath: metadata.name\n' > "${values}"
