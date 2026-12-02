@@ -31,8 +31,12 @@ load _helpers
   schema_rejects "additional properties 'primary' not allowed" --set cluster.primary=1
 }
 
-@test "Schema: accepts digit-string cluster.primaries" {
-  schema_accepts --set cluster.enabled=true --set-string cluster.primaries=2
+@test "Schema: cluster.primaries and fallback are integers or null" {
+  schema_accepts --set cluster.enabled=true --set cluster.primaries=2 --set cluster.fallback=0
+  schema_accepts --set cluster.enabled=true --set cluster.primaries=null --set cluster.fallback=null
+  schema_rejects "at '/cluster/primaries'" --set cluster.enabled=true --set-string cluster.primaries=2
+  schema_rejects "at '/cluster/primaries'" --set cluster.enabled=true --set cluster.primaries=
+  schema_rejects "at '/cluster/fallback'" --set cluster.enabled=true --set-string cluster.fallback=1
 }
 
 @test "Schema: rejects invalid cluster values" {
@@ -59,13 +63,16 @@ load _helpers
   schema_rejects "additional properties 'enable' not allowed" --set server.agent.enable=true
 }
 
-@test "Schema: vcli credentials accept numbers from --set" {
+@test "Schema: vcli credentials are strings" {
   schema_accepts --set server.agent.enabled=true \
-    --set server.agent.autoRemove.method=vcli --set server.agent.autoRemove.vcli.username=1000 \
-    --set server.agent.autoRemove.vcli.password=123456 --set server.agent.autoRemove.vcli.internal.enabled=false \
+    --set server.agent.autoRemove.method=vcli --set-string server.agent.autoRemove.vcli.username=1000 \
+    --set-string server.agent.autoRemove.vcli.password=0123 --set server.agent.autoRemove.vcli.internal.enabled=false \
     --set server.agent.autoRemove.vcli.externalAddress=https://c.example
-  [[ "$output" == *'value: "123456"'* ]]
+  [[ "$output" == *'value: "0123"'* ]]
   [[ "$output" == *'value: "1000"'* ]]
+  # a YAML number would be rendered differently (0123 is octal 83)
+  schema_rejects "at '/server/agent/autoRemove/vcli/password'" --set server.agent.autoRemove.vcli.password=123456
+  schema_rejects "at '/server/agent/autoRemove/vcli/username'" --set server.agent.autoRemove.vcli.username=1000
 }
 
 @test "Schema: agent storageSize accepts Kubernetes quantities" {
@@ -99,4 +106,40 @@ load _helpers
 
 @test "Schema: rejects the removed server.mse4.persistence.mountPath" {
   schema_rejects "additional properties 'mountPath' not allowed" --set server.mse4.persistence.mountPath=/data1/mse4
+}
+
+@test "Schema: null still unsets agent keys with a non-null default" {
+  schema_accepts --set server.agent.enabled=true --set server.agent.extraArgs=null \
+    --set server.agent.autoRemove.vcli.passwordFrom=null
+}
+
+@test "Schema: licenseSecret is a string, null unsets it" {
+  schema_accepts --set server.licenseSecret=null
+  [[ "$output" != *"varnish-license-volume"* ]]
+  schema_rejects "at '/server/licenseSecret'" --set server.licenseSecret=true
+}
+
+@test "Schema: persistence accessModes need at least one valid mode" {
+  local p
+  for p in server.mse4.persistence server.agent.persistence; do
+    schema_rejects "at '/${p//.//}/accessModes'" --set-json "${p}.accessModes=[]"
+    schema_rejects "at '/${p//.//}/accessModes/0'" --set "${p}.accessModes={ReadWriteonce}"
+    schema_accepts --set "${p}.accessModes={ReadWriteMany}"
+  done
+}
+
+@test "Schema: agent extraArgs numbers from values files render as integers" {
+  local values="${BATS_TEST_TMPDIR}/values.yaml"
+  printf 'server:\n  agent:\n    enabled: true\n    extraArgs: ["-n", 1000000]\n' > "${values}"
+  schema_accepts -f "${values}"
+  [[ "$output" == *'- "1000000"'* ]]
+}
+
+@test "Schema: PersistentVolumeClaim label and annotation values are strings" {
+  local k
+  for k in server.mse4.persistence.labels server.mse4.persistence.annotations \
+    server.agent.persistence.labels server.agent.persistence.annotations; do
+    schema_rejects "at '/${k//.//}/x'" --set "${k}.x=1"
+    schema_accepts --set-string "${k}.x=1"
+  done
 }

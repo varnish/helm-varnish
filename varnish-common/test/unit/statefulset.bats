@@ -45,7 +45,7 @@ chart=$(chart_name)
 
     local actual=$((helm template \
         --set 'server.kind=StatefulSet' \
-        --set 'server.updateStrategy=' \
+        --set 'server.updateStrategy=null' \
         --namespace default \
         --show-only templates/statefulset.yaml \
         . || render_failed) | tee -a /dev/stderr |
@@ -67,26 +67,6 @@ chart=$(chart_name)
         yq -r -o=json -I=0 '.spec.updateStrategy' | tee -a /dev/stderr)
 
     [ "${actual}" == '{"rollingUpdate":{"maxUnavailable":1},"type":"RollingUpdate"}' ]
-}
-
-@test "StatefulSet/updateStrategy: can be configured as templated string" {
-    cd "$(chart_dir)"
-
-    local updateStrategy='
-type: RollingUpdate
-rollingUpdate:
-  maxUnavailable: {{ 1 }}
-'
-
-    local actual=$((helm template \
-        --set 'server.kind=StatefulSet' \
-        --set "server.updateStrategy=$updateStrategy" \
-        --namespace default \
-        --show-only templates/statefulset.yaml \
-        . || render_failed) | tee -a /dev/stderr |
-        yq -r -o=json -I=0 '.spec.updateStrategy' | tee -a /dev/stderr)
-
-    [ "${actual}" == '{"type":"RollingUpdate","rollingUpdate":{"maxUnavailable":1}}' ]
 }
 
 @test "StatefulSet/mse4/persistence: disabled by default" {
@@ -339,33 +319,6 @@ rollingUpdate:
             .metadata.annotations' |
             tee -a /dev/stderr)
     [ "${actual}" == '{"foo":"bar"}' ]
-}
-
-@test "StatefulSet/agent/persistence: can be configured with annotations as templated string" {
-    skip_unless_enterprise
-    cd "$(chart_dir)"
-
-    local annotations='
-release-name: {{ .Release.Name }}
-'
-
-    local object=$((helm template \
-        --set "server.kind=StatefulSet" \
-        --set 'server.agent.enabled=true' \
-        --set 'server.agent.persistence.enabled=true' \
-        --set "server.agent.persistence.annotations=${annotations}" \
-        --namespace default \
-        --show-only templates/statefulset.yaml \
-        . || render_failed) |
-        tee -a /dev/stderr)
-
-    local actual=$(echo "$object" |
-        yq -r -o=json -I=0 '
-            .spec.volumeClaimTemplates[]? |
-            select(.metadata.name == "release-name-varnish-controller") |
-            .metadata.annotations' |
-            tee -a /dev/stderr)
-    [ "${actual}" == '{"release-name":"release-name"}' ]
 }
 
 @test "StatefulSet/extraVolumeClaimTemplates: disabled by default" {

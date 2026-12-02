@@ -51,7 +51,7 @@ global:
   # Cache container. Containers from `server.extraContainers` and
   # `server.extraInitContainers` don't get it. For setting securityContext on the Pod
   # itself, see `global.podSecurityContext`.
-  # Type: object or template string
+  # Type: object
   # Example:
   #   securityContext:
   #     runAsUser: 1000
@@ -64,17 +64,16 @@ global:
     runAsNonRoot: true
 
   # Applies extra annotations to the Varnish Cache workload (the Deployment, StatefulSet
-  # or DaemonSet). The value can be set as either an object or a template string.
+  # or DaemonSet).
   #
   # To apply annotations on the Pods, use `global.podAnnotations`.
-  # Type: object or template string
+  # Type: object
   annotations: {}
 
-  # Applies extra annotations to the Varnish Cache Pods. The value can be set as either an
-  # object or a template string.
+  # Applies extra annotations to the Varnish Cache Pods.
   #
   # To apply annotations on the workload, use `global.annotations`.
-  # Type: object or template string
+  # Type: object
   # Example:
   #   podAnnotations:
   #     prometheus.io/scrape: "true"
@@ -84,17 +83,16 @@ global:
   podAnnotations: {}
 
   # Applies extra labels to the Varnish Cache workload (the Deployment, StatefulSet or
-  # DaemonSet). The value can be set as either an object or a template string.
+  # DaemonSet).
   #
   # To apply labels on the Pods, use `global.podLabels`.
-  # Type: object or template string
+  # Type: object
   labels: {}
 
-  # Applies extra labels to the Varnish Cache Pods. The value can be set as either an
-  # object or a template string.
+  # Applies extra labels to the Varnish Cache Pods.
   #
   # To apply labels on the workload, use `global.labels`.
-  # Type: object or template string
+  # Type: object
   # Example:
   #   podLabels:
   #     varnish-software.com/tier: edge
@@ -106,7 +104,7 @@ global:
   # `server.otel.resources`), which take precedence. The chart's init containers get the
   # same resources as the Varnish Cache container. Containers from
   # `server.extraContainers` and `server.extraInitContainers` don't get them.
-  # Type: object or template string
+  # Type: object
   # Example:
   #   resources:
   #     limits:
@@ -122,14 +120,12 @@ serviceAccount:
   # Type: boolean
   create: true
 
-  # Applies extra labels to the service account. The value can be set as either an object
-  # or a template string.
-  # Type: object or template string
+  # Applies extra labels to the service account.
+  # Type: object
   labels: {}
 
-  # Applies extra annotations to the service account. The value can be set as either an
-  # object or a template string.
-  # Type: object or template string
+  # Applies extra annotations to the service account.
+  # Type: object
   annotations: {}
 
   # Overrides the name of the service account. By default, the full name of the chart is
@@ -142,7 +138,7 @@ server:
   # if `server.kind` is "DaemonSet".
   #
   # When `server.autoscaling.enabled` is set to `true`, and
-  # `server.autoscaling.minReplicas` is `-`, the value of `server.replicas` will be used.
+  # `server.autoscaling.minReplicas` is null, the value of `server.replicas` will be used.
   # `server.replicas` is ignored if `server.autoscaling.minReplicas` is set to a number.
   # Type: number
   replicas: 1
@@ -157,7 +153,7 @@ server:
   # to replace existing Pod with a new one. This configuration is only available when
   # `server.kind` is set to Deployment. For StatefulSet and DaemonSet, see
   # `server.updateStrategy`.
-  # Type: object or template string
+  # Type: object
   strategy: {}
 
   # Configures update strategy for updating Pods when a change is made to the manifest.
@@ -169,7 +165,7 @@ server:
   # StatefulSet](https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/#update-strategies)
   # and [updateStrategy on
   # DaemonSet](https://kubernetes.io/docs/tasks/manage-daemon/update-daemon-set/).*
-  # Type: object or template string
+  # Type: object
   updateStrategy: {}
 
   # Whether to enable hostNetwork for the Varnish Cache Pod. This will make the Varnish
@@ -270,8 +266,12 @@ server:
   extraListens: []
 
   # Sets additional environment variables for the Varnish Cache container. The value can
-  # be set as an object, an array of objects, or a template string.
-  # Type: array of objects, object, or template string
+  # be set as an object or an array of objects. In the object form, a value is either a
+  # string, number or boolean, or an object with `valueFrom`; a null value leaves the
+  # variable out, so a values file can drop a variable set by another one. Kubernetes
+  # expands `$(VAR)` references only to variables defined earlier, and the object form is
+  # sorted by name: use the array form to control the order.
+  # Type: object or array of objects
   # For example, as an object:
   # Example:
   #   extraEnvs:
@@ -287,12 +287,7 @@ server:
   #         configMapKeyRef:
   #           name: my-config-map
   #           key: my-key
-  # As a template string:
-  # Example:
-  #   extraEnvs: |
-  #     - name: RELEASE_NAMESPACE
-  #       value: {{ .Release.Namespace }}
-  extraEnvs: {}
+  extraEnvs: null
 
   # Sets the command for Varnish Cache. This replaces the whole command line built by the
   # chart, including parameters, listening addresses, VCL and storage arguments. See also
@@ -497,7 +492,7 @@ server:
     sleep:
       # Sets the number of seconds to sleep before SIGHUP is sent to Varnish Cache. Only
       # applicable when `server.delayedShutdown.method` is set to "sleep".
-      # Type: number or string
+      # Type: number
       # Availability: v1.1.0
       seconds: 90
 
@@ -511,13 +506,13 @@ server:
       # took more than `server.delayedShutdown.mempool.pollSeconds`, then Varnish Cache
       # could be signaled to SIGHUP too early, leading to an HTTP 502 error on the load
       # balancer (as Varnish Cache already stopped accepting connection).
-      # Type: number or string
+      # Type: number
       # Availability: v1.1.0
       pollSeconds: 1
 
       # Sets the number of seconds to wait after `MEMPOOL.sess` turned zero. Only
       # applicable when `server.delayedShutdown.method` is set to "mempool".
-      # Type: number or string
+      # Type: number
       # Availability: v1.1.0
       waitSeconds: 5
 
@@ -552,10 +547,10 @@ server:
     # Type: boolean
     enabled: false
 
-    # Sets the minimum number of replicas to always keep running. When set to "-", the
-    # value of `server.replicas` is used.
-    # Type: number or "-"
-    minReplicas: "-"
+    # Sets the minimum number of replicas to always keep running. When null, the value of
+    # `server.replicas` is used.
+    # Type: number
+    minReplicas: null
 
     # Sets the maximum number of replicas to run at most.
     # Type: number
@@ -563,8 +558,8 @@ server:
 
     # Sets the
     # [HorizontalPodAutoscaling](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/)
-    # behavior. The value can be set as either an object or a template string.
-    # Type: object or template string
+    # behavior.
+    # Type: object
     # Availability: v1.1.0
     # Example:
     #   behavior:
@@ -583,21 +578,21 @@ server:
     #           value: 4
     #           periodSeconds: 60
     #       selectPolicy: Max
-    behavior: ""
+    behavior: {}
 
     # Sets the
     # [HorizontalPodAutoscaling](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/)
-    # metrics. The value can be set as either an array or a template string.
-    # Type: array or template string
+    # metrics. Without metrics, Kubernetes scales on an average CPU utilization of 80%.
+    # Type: array of objects
     # Example:
-    #   metrics: |
+    #   metrics:
     #     - type: Resource
     #       resource:
     #         name: cpu
     #         target:
     #           type: Utilization
     #           averageUtilization: 80
-    metrics: ""
+    metrics: []
 
   # An object for configuring
   # [PodDisruptionBudget](https://kubernetes.io/docs/concepts/workloads/pods/disruptions/).
@@ -611,13 +606,13 @@ server:
 
     # Sets the number or percentage of pods that must be available after the eviction.
     # Required if `server.pdb.enabled` is true and `server.pdb.maxUnavailable` is not set.
-    # Type: string or number
-    minAvailable: ""
+    # Type: number or percentage
+    minAvailable: null
 
     # Sets the number or percentage of pods that can be unavailable after the eviction.
     # Required if `server.pdb.enabled` is true and `server.pdb.minAvailable` is not set.
-    # Type: string or number
-    maxUnavailable: ""
+    # Type: number or percentage
+    maxUnavailable: null
 
   # An object for configuring
   # [Service](https://kubernetes.io/docs/concepts/services-networking/service/).
@@ -629,14 +624,12 @@ server:
     # Type: boolean
     enabled: true
 
-    # Applies extra labels to the Service. The value can be set as either an object or a
-    # template string.
-    # Type: object or template string
+    # Applies extra labels to the Service.
+    # Type: object
     labels: {}
 
-    # Applies extra annotations to the Service. The value can be set as either an object
-    # or a template string.
-    # Type: object or template string
+    # Applies extra annotations to the Service.
+    # Type: object
     annotations: {}
 
     # Sets the type of the Service. Can be either `ClusterIP`, `LoadBalancer`, or
@@ -734,14 +727,12 @@ server:
     # Type: boolean
     enabled: false
 
-    # Applies extra labels to the Ingress. The value can be set as either an object or a
-    # template string.
-    # Type: object or template string
+    # Applies extra labels to the Ingress.
+    # Type: object
     labels: {}
 
-    # Applies extra annotations to the Ingress. The value can be set as either an object
-    # or a template string.
-    # Type: object or template string
+    # Applies extra annotations to the Ingress.
+    # Type: object
     annotations: {}
 
     # Sets the [Ingress
@@ -783,7 +774,7 @@ server:
   # containers. For setting securityContext on the Pod itself, see
   # `global.podSecurityContext`. For setting securityContext on every container the chart
   # creates, see `global.securityContext`.
-  # Type: object or template string
+  # Type: object
   # Example:
   #   securityContext:
   #     runAsUser: 1000
@@ -897,7 +888,7 @@ server:
   # [resources](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#containers)
   # definition of a Container. This configuration can be used to limit resources consumed
   # by the Varnish Cache container. The chart's init containers get the same resources.
-  # Type: object or template string
+  # Type: object
   # Example:
   #   resources:
   #     limits:
@@ -911,8 +902,7 @@ server:
   # An object that conforms to the Kubernetes
   # [nodeSelector](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#PodSpec)
   # definition of a Pod. This configuration is used to select a node to schedule a Pod to.
-  # The value can be set as either an object or a template string.
-  # Type: object or template string
+  # Type: object
   # Example:
   #   nodeSelector:
   #     beta.kubernetes.io/arch: amd64
@@ -921,37 +911,49 @@ server:
   # An array of objects that conforms to the Kubernetes
   # [tolerations](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#PodSpec)
   # definition of a Pod. This configuration is used to allow the Pod to be scheduled to
-  # nodes with specific taints. The value can be set as either an array of objects or a
-  # template string.
-  # Type: array or template string
+  # nodes with specific taints.
+  # Type: array of objects
   tolerations: []
 
-  # This configuration is used to fine-grain control the scheduling of the Pod. By
-  # default, this is set to ensure all Varnish Cache Pods are always run in a different
-  # node. To disable this behavior, set to empty string ("") or `false`. The value can be
-  # set as either an object or a template string.
-  # Type: object, template string or false
-  affinity: |
-    podAntiAffinity:
-      requiredDuringSchedulingIgnoredDuringExecution:
-        - labelSelector:
-            matchLabels:
-              app.kubernetes.io/name: {{ include "varnish-common.name" . }}
-              app.kubernetes.io/instance: {{ .Release.Name }}
-          topologyKey: kubernetes.io/hostname
+  # An object that conforms to the Kubernetes
+  # [affinity](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#PodSpec)
+  # definition of a Pod, used to control the scheduling of the Pods.
+  #
+  # When null, the default, each Varnish Cache Pod of the release runs on a different
+  # node, with this podAntiAffinity:
+  #
+  # ```yaml
+  # podAntiAffinity:
+  #   requiredDuringSchedulingIgnoredDuringExecution:
+  #     - topologyKey: kubernetes.io/hostname
+  # ```
+  #
+  # Set to `false` or `{}` to disable it. In `podAffinity` and `podAntiAffinity`, a term
+  # without `labelSelector` selects the Pods of the release (the `app.kubernetes.io/name`
+  # and `app.kubernetes.io/instance` labels), so the same affinity works for every
+  # release.
+  # Type: object, false or null
+  # Example:
+  #   affinity:
+  #     podAntiAffinity:
+  #       preferredDuringSchedulingIgnoredDuringExecution:
+  #         - weight: 100
+  #           podAffinityTerm:
+  #             topologyKey: topology.kubernetes.io/zone
+  affinity: null
 
   # A list that conforms to the Kubernetes
   # [topologySpreadConstraints](https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/)
   # definition of a Pod. This configuration is used to spread Pods evenly across zones,
   # nodes or other topology domains. A constraint without a `labelSelector` (or with
-  # `labelSelector: null`) selects the Pods of this release. The value can be set as
-  # either an array or a template string. Not supported with `server.kind=DaemonSet`.
+  # `labelSelector: null`) selects the Pods of this release. Not supported with
+  # `server.kind=DaemonSet`.
   #
   # `matchLabelKeys: [pod-template-hash]` (Kubernetes 1.27+) is recommended with
   # `server.kind=Deployment`. Without it, the Pods of the old and the new ReplicaSet are
   # counted together during a rolling update, and the new Pods can end up unevenly spread
   # once the old ones are gone.
-  # Type: array or template string
+  # Type: array of objects
   # Example:
   #   topologySpreadConstraints:
   #     - maxSkew: 1
@@ -1023,12 +1025,12 @@ server:
 
     # Sets the extra arguments to varnishncsa. Without `-b` or `-c`, varnishncsa logs
     # client requests.
-    # Type: string or array of strings
+    # Type: array of strings
     extraArgs: []
 
     # Sets additional environment variables for the varnishncsa container. Can be set as
-    # an object, an array of objects, or a template string.
-    # Type: array of objects, object, or template string
+    # an object or an array of objects.
+    # Type: object or array of objects
     # For example, as an object:
     # Example:
     #   extraEnvs:
@@ -1044,18 +1046,13 @@ server:
     #         configMapKeyRef:
     #           name: my-config-map
     #           key: my-key
-    # As a template string:
-    # Example:
-    #   extraEnvs: |
-    #     - name: RELEASE_NAMESPACE
-    #       value: {{ .Release.Namespace }}
-    extraEnvs: {}
+    extraEnvs: null
 
     # An object that conforms to the Kubernetes
     # [resources](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#containers)
     # definition of a Container. This configuration can be used to limit resources
     # consumed by the varnishncsa container.
-    # Type: object or template string
+    # Type: object
     # Example:
     #   resources:
     #     limits:
@@ -1095,21 +1092,21 @@ server:
     # For setting securityContext on the Pod itself, see `global.podSecurityContext`. For
     # setting securityContext on every container the chart creates, see
     # `global.securityContext`.
-    # Type: object or template string
+    # Type: object
     securityContext: {}
 
     # An object that conforms to the Kubernetes
     # [resources](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#containers)
     # definition of a Container. This configuration can be used to limit resources
     # consumed by the OTEL container.
-    # Type: object or template string
+    # Type: object
     resources: {}
 
     # Sets environment variables of the OTEL container, typically to configure the
     # OpenTelemetry exporters. See also the [OpenTelemetry environment variables
     # specification](https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/).
-    # Can be set as an object, an array of objects, or a template string.
-    # Type: array of objects, object, or template string
+    # Can be set as an object or an array of objects.
+    # Type: object or array of objects
     # Example:
     #   env:
     #     OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318"

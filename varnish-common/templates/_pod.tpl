@@ -42,52 +42,63 @@ Sets up Pod annotations
 {{- end }}
 
 {{/*
-Sets up Pod affinity depending on whether a YAML map or a string is given.
+Sets up Pod affinity. null means one Pod of the release per node; false or {}
+means none. A pod (anti-)affinity term without a labelSelector selects no pods,
+so a missing one defaults to the pods of this release, as for
+topologySpreadConstraints.
 */}}
 {{- define "varnish-common.affinity" -}}
-{{- if .Values.server.affinity }}
+{{- $affinity := .Values.server.affinity }}
+{{- if kindIs "invalid" $affinity }}
+{{- $affinity = dict "podAntiAffinity" (dict "requiredDuringSchedulingIgnoredDuringExecution" (list (dict "topologyKey" "kubernetes.io/hostname"))) }}
+{{- end }}
+{{- if $affinity }}
+{{- $affinity = deepCopy $affinity }}
+{{- $selector := dict "matchLabels" (include "varnish-common.selectorLabels" . | fromYaml) }}
+{{- range $kind := list "podAffinity" "podAntiAffinity" }}
+{{- with get $affinity $kind }}
+{{- range .requiredDuringSchedulingIgnoredDuringExecution }}
+{{- if kindIs "invalid" (index . "labelSelector") }}
+{{- $_ := set . "labelSelector" $selector }}
+{{- end }}
+{{- end }}
+{{- range .preferredDuringSchedulingIgnoredDuringExecution }}
+{{- with .podAffinityTerm }}
+{{- if kindIs "invalid" (index . "labelSelector") }}
+{{- $_ := set . "labelSelector" $selector }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
 affinity:
-  {{- $tp := kindOf .Values.server.affinity }}
-  {{- if eq $tp "string" }}
-    {{- tpl .Values.server.affinity . | trim | nindent 2 }}
-  {{- else }}
-    {{- toYaml .Values.server.affinity | nindent 2 }}
-  {{- end }}
+  {{- toYaml $affinity | nindent 2 }}
 {{- end }}
 {{- end }}
 
 {{/*
-Sets up Pod tolerations depending on whether a YAML map or a string is given.
+Sets up Pod tolerations.
 */}}
 {{- define "varnish-common.tolerations" -}}
-{{- if .Values.server.tolerations }}
+{{- with .Values.server.tolerations }}
 tolerations:
-  {{- $tp := kindOf .Values.server.tolerations }}
-  {{- if eq $tp "string" }}
-    {{- tpl .Values.server.tolerations . | trim | nindent 2 }}
-  {{- else }}
-    {{- toYaml .Values.server.tolerations | nindent 2 }}
-  {{- end }}
+  {{- toYaml . | nindent 2 }}
 {{- end }}
 {{- end }}
 
 {{/*
-Sets up Pod topology spread constraints depending on whether a YAML list or a
-string is given. A constraint without a labelSelector counts no pods and so
-spreads nothing, so a missing or null one defaults to the pods of this release.
+Sets up Pod topology spread constraints. A constraint without a labelSelector
+counts no pods and so spreads nothing, so a missing or null one defaults to the
+pods of this release.
 */}}
 {{- define "varnish-common.topologySpreadConstraints" -}}
 {{- $constraints := .Values.server.topologySpreadConstraints | default list }}
-{{- if kindIs "string" $constraints }}
-{{- $constraints = tpl $constraints . | fromYamlArray }}
-{{- end }}
+{{- /* the schema checks these, but not with --skip-schema-validation */}}
 {{- if not (kindIs "slice" $constraints) }}
 {{- fail (printf "'server.topologySpreadConstraints' must be a list, got: %v" $constraints) }}
 {{- end }}
 {{- $out := list }}
 {{- range $constraints }}
-{{- /* fromYamlArray reports a parse error as a string entry, so this also
-surfaces YAML errors from the template string form. */}}
 {{- if not (kindIs "map" .) }}
 {{- fail (printf "'server.topologySpreadConstraints' entries must be objects, got: %v" .) }}
 {{- end }}
@@ -129,7 +140,7 @@ the delay: the sleep, the mempool wait after draining, or shutdown_delay.
   {{- end }}
 {{- end }}
 {{- if include "varnish-common.isSet" $grace }}
-terminationGracePeriodSeconds: {{ $grace }}
+terminationGracePeriodSeconds: {{ include "varnish-common.intString" $grace }}
 {{- end }}
 {{- end }}
 
@@ -249,7 +260,7 @@ than one handler.
 {{- fail (print "HTTP support must be enabled to enable " $probeName ": 'server.http.enabled'") }}
 {{- end }}
 {{- $probeName }}:
-  {{- if not (hasKey $probe "httpGet") }}
+  {{- if kindIs "invalid" $probe.httpGet }}
   tcpSocket:
     port: {{ .Values.server.http.port }}
   {{- else }}
@@ -261,7 +272,9 @@ than one handler.
     port: {{ .Values.server.http.port }}
     {{- toYaml (merge $httpGet (dict "path" "/")) | nindent 4 }}
   {{- end }}
-  {{- toYaml (omit $probe "httpGet") | nindent 2 }}
+  {{- with omit $probe "httpGet" }}
+  {{- toYaml . | nindent 2 }}
+  {{- end }}
 {{- end }}
 {{- end }}
 {{- end }}
@@ -329,7 +342,7 @@ Composing the $varnishArgs list or arguments
   {{- if eq $pTp "slice" }}
     {{- $varnishArgs = concat $varnishArgs (list "-p" (print $pKey "=" (join "," $pValue))) }}
   {{- else }}
-    {{- $varnishArgs = concat $varnishArgs (list "-p" (print $pKey "=" (toString $pValue))) }}
+    {{- $varnishArgs = concat $varnishArgs (list "-p" (print $pKey "=" (include "varnish-common.intString" $pValue))) }}
   {{- end }}
 {{- end -}}
 {{/*
@@ -530,7 +543,7 @@ Composing the $varnishArgs list or arguments
   lifecycle:
     preStop:
       exec:
-        command: ["/bin/sleep", {{ .Values.server.delayedShutdown.sleep.seconds | quote }}]
+        command: ["/bin/sleep", {{ include "varnish-common.intString" .Values.server.delayedShutdown.sleep.seconds | quote }}]
   {{- else if eq .Values.server.delayedShutdown.method "mempool" }}
   lifecycle:
     preStop:
@@ -542,9 +555,9 @@ Composing the $varnishArgs list or arguments
           set -e
           while [ "$(varnishstat -1 | awk '/MEMPOOL.sess[0-9]+.live/ { a+=$2 } END { print a }')" -ne 0 ]; do
             echo >&2 "Waiting for Varnish to drain connections..."
-            sleep {{ .Values.server.delayedShutdown.mempool.pollSeconds }}
+            sleep {{ include "varnish-common.intString" .Values.server.delayedShutdown.mempool.pollSeconds }}
           done
-          sleep {{ .Values.server.delayedShutdown.mempool.waitSeconds }}
+          sleep {{ include "varnish-common.intString" .Values.server.delayedShutdown.mempool.waitSeconds }}
   {{- end }}
 {{- end }}
 
@@ -560,15 +573,8 @@ Declares the Varnish NCSA container
   {{- include "varnish-common.resources" (merge (dict "section" "server.varnishncsa") .) | nindent 2 }}
   command: ["/usr/bin/varnishncsa"]
   {{- $ncsaArgs := list }}
-  {{- if eq (kindOf .Values.server.varnishncsa.extraArgs) "string" }}
-    {{- $extra := .Values.server.varnishncsa.extraArgs | trim }}
-    {{- if $extra }}
-      {{- $ncsaArgs = concat $ncsaArgs (regexSplit "\\s+" $extra -1) }}
-    {{- end }}
-  {{- else if .Values.server.varnishncsa.extraArgs }}
-    {{- range .Values.server.varnishncsa.extraArgs }}
-      {{- $ncsaArgs = append $ncsaArgs (toString .) }}
-    {{- end }}
+  {{- range .Values.server.varnishncsa.extraArgs }}
+    {{- $ncsaArgs = append $ncsaArgs (include "varnish-common.intString" .) }}
   {{- end }}
   {{- if $ncsaArgs }}
   args: {{- toYaml $ncsaArgs | nindent 4 }}
@@ -604,9 +610,10 @@ Declares the Varnish Otel container
   {{- include "varnish-common.image" (merge (dict "image" .Values.server.image) .) | nindent 2 }}
   {{- include "varnish-common.resources" (merge (dict "section" "server.otel") .) | nindent 2 }}
   command: ["/usr/bin/varnish-otel"]
-  {{- if .Values.server.otel.env }}
+  {{- /* empty when every variable of the object form is null */}}
+  {{- with include "varnish-common.toEnv" (merge (dict "envs" .Values.server.otel.env) .) | trim }}
   env:
-    {{- include "varnish-common.toEnv" (merge (dict "envs" .Values.server.otel.env) .) | nindent 4 }}
+    {{- . | nindent 4 }}
   {{- end }}
   volumeMounts:
     - name: {{ .Release.Name }}-varnish-vsm
@@ -654,10 +661,10 @@ Declares the Varnish Controller Agent container
     {{- include "varnish-common.toEnv" (merge (dict "envs" .Values.server.agent.extraEnvs) .) | nindent 4 }}
   {{- include "varnish-common.resources" (merge (dict "section" "server.agent") .) | nindent 2 }}
   command: ["/usr/bin/varnish-controller-agent"]
-  {{- if and .Values.server.agent.extraArgs (not (empty .Values.server.agent.extraArgs)) }}
+  {{- if .Values.server.agent.extraArgs }}
   {{- $agentArgs := list }}
   {{- range .Values.server.agent.extraArgs }}
-    {{- $agentArgs = append $agentArgs (toString .) }}
+    {{- $agentArgs = append $agentArgs (include "varnish-common.intString" .) }}
   {{- end }}
   args: {{- toYaml $agentArgs | nindent 4 }}
   {{- end }}

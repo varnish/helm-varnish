@@ -89,7 +89,7 @@ metadata:
     deploy-label: x
     helm.sh/chart: varnish-enterprise-CHART_VERSION
   annotations:
-    deploy-annotation: true
+    deploy-annotation: "y"
 spec:
   selector:
     matchLabels:
@@ -216,11 +216,11 @@ spec:
       affinity:
         podAntiAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
-            - labelSelector:
-                matchLabels:
-                  app.kubernetes.io/name: golden
-                  app.kubernetes.io/instance: golden
-              topologyKey: kubernetes.io/hostname
+          - labelSelector:
+              matchLabels:
+                app.kubernetes.io/instance: golden
+                app.kubernetes.io/name: golden
+            topologyKey: kubernetes.io/hostname
 ---
 # Source: varnish-enterprise/templates/hpa.yaml
 apiVersion: autoscaling/v2

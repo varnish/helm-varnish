@@ -17,7 +17,7 @@ load _helpers
 
     local object=$((helm template \
         --set 'server.autoscaling.enabled=true' \
-        --set 'server.autoscaling.minReplicas=-' \
+        --set 'server.autoscaling.minReplicas=null' \
         --set 'server.replicas=2' \
         --set 'server.autoscaling.maxReplicas=10' \
         --namespace default \
@@ -59,6 +59,63 @@ load _helpers
         yq -r -o=json -I=0 '.spec.minReplicas' |
         tee -a /dev/stderr)
     [ "${actual}" == "3" ]
+}
+
+@test "HorizontalPodAutoscaler: fails when replicas is 0 and minReplicas is null" {
+    cd "$(chart_dir)"
+
+    run --separate-stderr helm template \
+        --set 'server.autoscaling.enabled=true' \
+        --set 'server.replicas=0' \
+        --namespace default \
+        --show-only templates/hpa.yaml \
+        .
+    [ "$status" -ne 0 ]
+    [[ "$stderr" == *"'server.replicas' (0) is used as the HorizontalPodAutoscaler minimum and must be at least 1"* ]]
+}
+
+@test "HorizontalPodAutoscaler: fails when replicas is above maxReplicas and minReplicas is null" {
+    cd "$(chart_dir)"
+
+    run --separate-stderr helm template \
+        --set 'server.autoscaling.enabled=true' \
+        --set 'server.replicas=200' \
+        --namespace default \
+        --show-only templates/hpa.yaml \
+        .
+    [ "$status" -ne 0 ]
+    [[ "$stderr" == *"'server.replicas' (200) is used as the HorizontalPodAutoscaler minimum and is above 'server.autoscaling.maxReplicas' (100)"* ]]
+}
+
+@test "HorizontalPodAutoscaler: fails when minReplicas is above maxReplicas" {
+    cd "$(chart_dir)"
+
+    run --separate-stderr helm template \
+        --set 'server.autoscaling.enabled=true' \
+        --set 'server.autoscaling.minReplicas=5' \
+        --set 'server.autoscaling.maxReplicas=4' \
+        --namespace default \
+        --show-only templates/hpa.yaml \
+        .
+    [ "$status" -ne 0 ]
+    [[ "$stderr" == *"'server.autoscaling.minReplicas' (5) is above 'server.autoscaling.maxReplicas' (4)"* ]]
+}
+
+@test "HorizontalPodAutoscaler: an explicit minReplicas ignores replicas" {
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set 'server.autoscaling.enabled=true' \
+        --set 'server.replicas=200' \
+        --set 'server.autoscaling.minReplicas=0' \
+        --namespace default \
+        --show-only templates/hpa.yaml \
+        . || render_failed) | tee -a /dev/stderr)
+
+    local actual=$(echo "$object" |
+        yq -r -o=json -I=0 '.spec.minReplicas' |
+        tee -a /dev/stderr)
+    [ "${actual}" == "0" ]
 }
 
 @test "HorizontalPodAutoscaler: can be enabled with minReplicas and maxReplicas" {
@@ -111,29 +168,6 @@ load _helpers
     [ "${actual}" == '{"scaleDown":{"policies":[{"periodSeconds":60,"type":"Pods","value":4}]}}' ]
 }
 
-@test "HorizontalPodAutoscaler/behavior: can be set as templated string" {
-    cd "$(chart_dir)"
-
-    local behavior="
-scaleDown:
-  policies:
-    - type: Pods
-      value: {{ 4 }}
-      periodSeconds: {{ 60 }}"
-
-    local object=$((helm template \
-        --set 'server.autoscaling.enabled=true' \
-        --set "server.autoscaling.behavior=$behavior" \
-        --namespace default \
-        --show-only templates/hpa.yaml \
-        . || render_failed) | tee -a /dev/stderr)
-
-    local actual=$(echo "$object" |
-        yq -r -o=json -I=0 '.spec.behavior' |
-        tee -a /dev/stderr)
-    [ "${actual}" == '{"scaleDown":{"policies":[{"type":"Pods","value":4,"periodSeconds":60}]}}' ]
-}
-
 @test "HorizontalPodAutoscaler/metrics: can be set" {
     cd "$(chart_dir)"
 
@@ -153,26 +187,3 @@ scaleDown:
     [ "${actual}" == '[{"resource":{"name":"cpu","target":{"averageUtilization":50,"type":"Utilization"}},"type":"Resource"}]' ]
 }
 
-@test "HorizontalPodAutoscaler/metrics: can be set as templated string" {
-    cd "$(chart_dir)"
-
-    local metrics="
-- type: Resources
-  resource:
-    name: cpu
-    target:
-      type: Utilization
-      averageUtilization: {{ 50 }}"
-
-    local object=$((helm template \
-        --set 'server.autoscaling.enabled=true' \
-        --set "server.autoscaling.metrics=$metrics" \
-        --namespace default \
-        --show-only templates/hpa.yaml \
-        . || render_failed) | tee -a /dev/stderr)
-
-    local actual=$(echo "$object" |
-        yq -r -o=json -I=0 '.spec.metrics' |
-        tee -a /dev/stderr)
-    [ "${actual}" == '[{"type":"Resources","resource":{"name":"cpu","target":{"type":"Utilization","averageUtilization":50}}}]' ]
-}

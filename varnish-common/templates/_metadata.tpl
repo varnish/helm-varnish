@@ -33,8 +33,7 @@ Create the name of the service account to use
 
 {{/*
 Renders `<name>: <map>` for workload and Pod metadata: the defaults merged with
-global.<key> (an object or a template string), global winning. Renders nothing
-when the result is empty.
+global.<key>, global winning. Renders nothing when the result is empty.
 Fails when global.<key> changes a key of "protected": the selector labels, which
 must match the workload's selector, and the checksum annotations, which restart
 the Pods on a configuration change.
@@ -42,9 +41,6 @@ Usage: include "varnish-common.globalMetadata" (dict "context" $ "name" "labels"
 */}}
 {{- define "varnish-common.globalMetadata" }}
 {{- $value := get .context.Values.global .key }}
-{{- if kindIs "string" $value }}
-{{- $value = fromYaml (tpl $value .context) }}
-{{- end }}
 {{- $key := .key }}
 {{- range $k, $v := default dict .protected }}
 {{- if and (hasKey (default dict $value) $k) (ne (toString (get $value $k)) (toString $v)) }}
@@ -77,12 +73,7 @@ Sets up the common service extra annotations
 {{- define "varnish-common.serviceAnnotations" -}}
 {{- if .Values.server.service.annotations }}
 annotations:
-  {{- $tp := kindOf .Values.server.service.annotations }}
-  {{- if eq $tp "string" }}
-    {{- tpl .Values.server.service.annotations . | trim | nindent 2 }}
-  {{- else }}
     {{- toYaml .Values.server.service.annotations | nindent 2 }}
-  {{- end }}
 {{- end }}
 {{- end }}
 
@@ -93,12 +84,7 @@ Sets up the common service extra labels
 {{- $section := default "server" .section -}}
 {{- $service := (get .Values $section).service -}}
 {{- if $service.labels -}}
-{{- $tp := kindOf $service.labels -}}
-{{- if eq $tp "string" -}}
-{{- tpl $service.labels . | trim | nindent 0 }}
-{{- else -}}
 {{- toYaml $service.labels | trim | nindent 0 }}
-{{- end -}}
 {{- end -}}
 {{- end -}}
 
@@ -110,12 +96,7 @@ Sets up the common ingress extra annotations
 {{- $ingress := (get .Values $section).ingress -}}
 {{- if $ingress.annotations }}
 annotations:
-  {{- $tp := kindOf $ingress.annotations }}
-  {{- if eq $tp "string" }}
-    {{- tpl $ingress.annotations . | trim | nindent 2 }}
-  {{- else }}
     {{- toYaml $ingress.annotations | nindent 2 }}
-  {{- end }}
 {{- end }}
 {{- end }}
 
@@ -126,12 +107,7 @@ Sets up the common ingress extra labels
 {{- $section := default "server" .section -}}
 {{- $ingress := (get .Values $section).ingress -}}
 {{- if $ingress.labels }}
-{{- $tp := kindOf $ingress.labels }}
-{{- if eq $tp "string" }}
-  {{- tpl $ingress.labels . | trim | nindent 0 }}
-{{- else }}
   {{- toYaml $ingress.labels | nindent 0 }}
-{{- end }}
 {{- end }}
 {{- end }}
 
@@ -141,12 +117,7 @@ Sets up the common MSE4 extra annotations
 {{- define "varnish-common.mse4Annotations" -}}
 {{- if .Values.server.mse4.persistence.annotations }}
 annotations:
-  {{- $tp := kindOf .Values.server.mse4.persistence.annotations }}
-  {{- if eq $tp "string" }}
-    {{- tpl .Values.server.mse4.persistence.annotations . | trim | nindent 2 }}
-  {{- else }}
     {{- toYaml .Values.server.mse4.persistence.annotations | nindent 2 }}
-  {{- end }}
 {{- end }}
 {{- end }}
 
@@ -155,12 +126,7 @@ Sets up the common MSE4 PVC labels
 */}}
 {{- define "varnish-common.mse4PvcLabels" -}}
 {{- if .Values.server.mse4.persistence.labels }}
-{{- $tp := kindOf .Values.server.mse4.persistence.labels }}
-{{- if eq $tp "string" }}
-  {{- tpl .Values.server.mse4.persistence.labels . | trim | nindent 0 }}
-{{- else }}
   {{- toYaml .Values.server.mse4.persistence.labels | nindent 0 }}
-{{- end }}
 {{- end }}
 {{- end }}
 
@@ -170,12 +136,7 @@ Sets up the common Agent PVC extra annotations
 {{- define "varnish-common.agentAnnotations" -}}
 {{- if .Values.server.agent.persistence.annotations }}
 annotations:
-  {{- $tp := kindOf .Values.server.agent.persistence.annotations }}
-  {{- if eq $tp "string" }}
-    {{- tpl .Values.server.agent.persistence.annotations . | trim | nindent 2 }}
-  {{- else }}
     {{- toYaml .Values.server.agent.persistence.annotations | nindent 2 }}
-  {{- end }}
 {{- end }}
 {{- end }}
 
@@ -184,12 +145,7 @@ Sets up the common Agent PVC labels
 */}}
 {{- define "varnish-common.agentPvcLabels" -}}
 {{- if .Values.server.agent.persistence.labels }}
-{{- $tp := kindOf .Values.server.agent.persistence.labels }}
-{{- if eq $tp "string" }}
-  {{- tpl .Values.server.agent.persistence.labels . | trim | nindent 0 }}
-{{- else }}
   {{- toYaml .Values.server.agent.persistence.labels | nindent 0 }}
-{{- end }}
 {{- end }}
 {{- end }}
 
@@ -199,12 +155,7 @@ Sets up the common service account annotations
 {{- define "varnish-common.serviceAccountAnnotations" -}}
 {{- if .Values.serviceAccount.annotations }}
 annotations:
-  {{- $tp := kindOf .Values.serviceAccount.annotations }}
-  {{- if eq $tp "string" }}
-    {{- tpl .Values.serviceAccount.annotations . | trim | nindent 2 }}
-  {{- else }}
     {{- toYaml .Values.serviceAccount.annotations | nindent 2 }}
-  {{- end }}
 {{- end }}
 {{- end }}
 
@@ -213,12 +164,7 @@ Sets up the common service account extra labels
 */}}
 {{- define "varnish-common.serviceAccountLabels" -}}
 {{- if .Values.serviceAccount.labels }}
-{{- $tp := kindOf .Values.serviceAccount.labels }}
-{{- if eq $tp "string" }}
-  {{- tpl .Values.serviceAccount.labels . | trim | nindent 0 }}
-{{- else }}
   {{- toYaml .Values.serviceAccount.labels | nindent 0 }}
-{{- end }}
 {{- end }}
 {{- end }}
 
@@ -250,14 +196,9 @@ Sets up Pod labels
 Declares the Varnish deployment strategy
 */}}
 {{- define "varnish-common.strategy" -}}
-{{- if .Values.server.strategy }}
-{{- $tp := kindOf .Values.server.strategy }}
+{{- with .Values.server.strategy }}
 strategy:
-{{- if eq $tp "string" }}
-  {{- tpl .Values.server.strategy . | trim | nindent 2 }}
-{{- else }}
-  {{- toYaml .Values.server.strategy | nindent 2 }}
-{{- end }}
+  {{- toYaml . | nindent 2 }}
 {{- end }}
 {{- end }}
 
@@ -265,29 +206,19 @@ strategy:
 Declares the Varnish DaemonSet and StatefulSet updateStrategy
 */}}
 {{- define "varnish-common.updateStrategy" -}}
-{{- if .Values.server.updateStrategy }}
-{{- $tp := kindOf .Values.server.updateStrategy }}
+{{- with .Values.server.updateStrategy }}
 updateStrategy:
-{{- if eq $tp "string" }}
-  {{- tpl .Values.server.updateStrategy . | trim | nindent 2 }}
-{{- else }}
-  {{- toYaml .Values.server.updateStrategy | nindent 2 }}
-{{- end }}
+  {{- toYaml . | nindent 2 }}
 {{- end }}
 {{- end }}
 
 {{/*
-Sets up nodeSelector depending on whether a YAML map or a string is given.
+Sets up nodeSelector.
 */}}
 {{- define "varnish-common.nodeSelector" -}}
-{{- if .Values.server.nodeSelector }}
+{{- with .Values.server.nodeSelector }}
 nodeSelector:
-  {{- $tp := kindOf .Values.server.nodeSelector }}
-  {{- if eq $tp "string" }}
-    {{- tpl .Values.server.nodeSelector . | trim | nindent 2 }}
-  {{- else }}
-    {{- toYaml .Values.server.nodeSelector | nindent 2 }}
-  {{- end }}
+  {{- toYaml . | nindent 2 }}
 {{- end }}
 {{- end }}
 

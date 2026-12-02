@@ -39,58 +39,57 @@ x-links:
     enterprise: https://varnish-cache.org/docs/6.0/reference/varnishncsa.html
 
 definitions:
-  objectOrTemplate:
-    x-type-label: object or template string
-    type: [object, string, "null"]
   arrayOrTemplate:
     x-type-label: array or template string
-    type: [array, string, "null"]
+    type: [array, string]
     items:
       type: object
   env:
-    x-type-label: array of objects, object, or template string
-    type: [object, array, string, "null"]
+    x-type-label: object or array of objects
+    type: [object, array, "null"]
     items:
       type: object
+    # object form: NAME: value, NAME: {valueFrom: ...}, or NAME: null to leave it out
+    additionalProperties:
+      anyOf:
+        - type: [string, number, boolean, "null"]
+        - type: object
+          additionalProperties: false
+          required: [valueFrom]
+          properties:
+            valueFrom:
+              type: object
   k8sObject:
     x-type-label: object
-    type: [object, "null"]
+    type: object
   extraArgs:
-    x-type-label: string or array of strings
-    type: [array, string, "null"]
+    x-type-label: array of strings
+    type: array
     items:
       type: [string, number, boolean]
   port:
     x-type-label: number
-    anyOf:
-      - type: integer
-        minimum: 0
-        maximum: 65535
-      - type: string
-        pattern: "^([0-9]{1,4}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])$"
+    type: integer
+    minimum: 1
+    maximum: 65535
   portOrName:
     x-type-label: number or string
     anyOf:
       - $ref: "#/definitions/port"
-      # a name needs a letter: all-digit strings are port numbers, and must
-      # stay within the port range above
+      # a name needs a letter, so it can't be mistaken for a port number
       - type: string
         maxLength: 15
         allOf:
           - pattern: "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
           - pattern: "[a-z]"
-  nonNegInt:
+  seconds:
     x-type-label: number
     anyOf:
-      - type: integer
+      - type: number
         minimum: 0
+      # --set passes fractions (0.5) as strings
       - type: string
-        pattern: "^[0-9]+$"
-  intOrDash:
-    x-type-label: number or "-"
-    anyOf:
-      - type: integer
-      - const: "-"
+        pattern: "^[0-9]+(\\.[0-9]+)?$"
   boolOrDash:
     x-type-label: boolean or "-"
     anyOf:
@@ -98,13 +97,11 @@ definitions:
       - const: "-"
   probe:
     x-type-label: object
-    anyOf:
-      - type: [object, "null"]
-      - const: ""
+    type: [object, "null"]
   toggleableProbe:
     x-type-label: object or false
     anyOf:
-      - $ref: "#/definitions/probe"
+      - type: object
       - const: false
   sizeString:
     x-type-label: string
@@ -156,7 +153,7 @@ properties:
     type: object
     properties:
       imagePullSecrets:
-        type: [array, "null"]
+        type: array
         x-type-label: array of objects
         items:
           type: object
@@ -190,7 +187,7 @@ properties:
               fsGroup: 1000
 
       securityContext:
-        $ref: "#/definitions/objectOrTemplate"
+        type: object
         x-default:
           cache:
             runAsUser: 1000
@@ -214,22 +211,28 @@ properties:
               runAsNonRoot: true
 
       annotations:
-        $ref: "#/definitions/objectOrTemplate"
+        type: object
+        additionalProperties:
+          type: string
+        x-type-label: object
         default: {}
         x-since:
           enterprise: v1.5.0
         description: |
-          Applies extra annotations to the {product} workload (the Deployment, StatefulSet or DaemonSet). The value can be set as either an object or a template string.
+          Applies extra annotations to the {product} workload (the Deployment, StatefulSet or DaemonSet).
 
           To apply annotations on the Pods, use `global.podAnnotations`.
 
       podAnnotations:
-        $ref: "#/definitions/objectOrTemplate"
+        type: object
+        additionalProperties:
+          type: string
+        x-type-label: object
         default: {}
         x-since:
           enterprise: v1.5.0
         description: |
-          Applies extra annotations to the {product} Pods. The value can be set as either an object or a template string.
+          Applies extra annotations to the {product} Pods.
 
           To apply annotations on the workload, use `global.annotations`.
         x-examples:
@@ -241,22 +244,28 @@ properties:
               prometheus.io/scheme: "http"
 
       labels:
-        $ref: "#/definitions/objectOrTemplate"
+        type: object
+        additionalProperties:
+          type: string
+        x-type-label: object
         default: {}
         x-since:
           enterprise: v1.5.0
         description: |
-          Applies extra labels to the {product} workload (the Deployment, StatefulSet or DaemonSet). The value can be set as either an object or a template string.
+          Applies extra labels to the {product} workload (the Deployment, StatefulSet or DaemonSet).
 
           To apply labels on the Pods, use `global.podLabels`.
 
       podLabels:
-        $ref: "#/definitions/objectOrTemplate"
+        type: object
+        additionalProperties:
+          type: string
+        x-type-label: object
         default: {}
         x-since:
           enterprise: v1.5.0
         description: |
-          Applies extra labels to the {product} Pods. The value can be set as either an object or a template string.
+          Applies extra labels to the {product} Pods.
 
           To apply labels on the workload, use `global.labels`.
         x-examples:
@@ -265,7 +274,7 @@ properties:
               varnish-software.com/tier: "edge"
 
       resources:
-        $ref: "#/definitions/objectOrTemplate"
+        type: object
         default: {}
         x-since:
           enterprise: v1.5.0
@@ -358,16 +367,22 @@ properties:
           Create a Kubernetes service account to use with the workload.
 
       labels:
-        $ref: "#/definitions/objectOrTemplate"
+        type: object
+        additionalProperties:
+          type: string
+        x-type-label: object
         default: {}
         description: |
-          Applies extra labels to the service account. The value can be set as either an object or a template string.
+          Applies extra labels to the service account.
 
       annotations:
-        $ref: "#/definitions/objectOrTemplate"
+        type: object
+        additionalProperties:
+          type: string
+        x-type-label: object
         default: {}
         description: |
-          Applies extra annotations to the service account. The value can be set as either an object or a template string.
+          Applies extra annotations to the service account.
 
       name:
         type: string
@@ -382,12 +397,14 @@ properties:
     required: [vcls]
     properties:
       replicas:
-        $ref: "#/definitions/nonNegInt"
+        type: integer
+        x-type-label: number
+        minimum: 0
         default: 1
         description: |
           Specifies the number of replicas to deploy {product} server. The value is ignored if `server.kind` is "DaemonSet".
 
-          When `server.autoscaling.enabled` is set to `true`, and `server.autoscaling.minReplicas` is `-`, the value of `server.replicas` will be used. `server.replicas` is ignored if `server.autoscaling.minReplicas` is set to a number.
+          When `server.autoscaling.enabled` is set to `true`, and `server.autoscaling.minReplicas` is null, the value of `server.replicas` will be used. `server.replicas` is ignored if `server.autoscaling.minReplicas` is set to a number.
 
       kind:
         type: string
@@ -398,13 +415,13 @@ properties:
 
       licenseSecret:
         x-flavor: enterprise
-        type: [string, "null"]
-        default: null
+        type: string
+        default: ""
         description: |
           Sets the secret for using a varnish-enterprise.lic file. See [Varnish Enterprise installation](https://docs.varnish-software.com/varnish-helm/varnish-enterprise/installation/).
 
       strategy:
-        $ref: "#/definitions/objectOrTemplate"
+        type: object
         default: {}
         x-since:
           enterprise: v1.1.0
@@ -412,7 +429,7 @@ properties:
           Configures [deployment strategy][k8s-deployment-strategy] to replace existing Pod with a new one. This configuration is only available when `server.kind` is set to Deployment. For StatefulSet and DaemonSet, see `server.updateStrategy`.
 
       updateStrategy:
-        $ref: "#/definitions/objectOrTemplate"
+        type: object
         default: {}
         x-since:
           enterprise: v1.1.0
@@ -580,13 +597,15 @@ properties:
               description: |
                 The path of the UNIX domain socket to listen to. Required unless `server.extraListens[].port` is set. Only applicable for UNIX domain sockets. A listen with a path gets no container port.
             user:
-              type: [string, integer]
+              type: string
+              minLength: 1
               description: |
-                The user owning the UNIX domain socket. Only applicable for UNIX domain sockets.
+                The name of the user owning the UNIX domain socket. varnishd only accepts names, not numeric IDs. Only applicable for UNIX domain sockets.
             group:
-              type: [string, integer]
+              type: string
+              minLength: 1
               description: |
-                The group owning the UNIX domain socket. Only applicable for UNIX domain sockets.
+                The name of the group owning the UNIX domain socket. varnishd only accepts names, not numeric IDs. Only applicable for UNIX domain sockets.
             mode:
               type: string
               pattern: "^[0-7]{3,4}$"
@@ -595,11 +614,11 @@ properties:
 
       extraEnvs:
         $ref: "#/definitions/env"
-        default: {}
+        default: null
         x-since:
           enterprise: v1.5.0
         description: |
-          Sets additional environment variables for the {product} container. The value can be set as an object, an array of objects, or a template string.
+          Sets additional environment variables for the {product} container. The value can be set as an object or an array of objects. In the object form, a value is either a string, number or boolean, or an object with `valueFrom`; a null value leaves the variable out, so a values file can drop a variable set by another one. Kubernetes expands `$(VAR)` references only to variables defined earlier, and the object form is sorted by name: use the array form to control the order.
         x-examples:
           - description: "For example, as an object:"
             value:
@@ -614,10 +633,6 @@ properties:
                   configMapKeyRef:
                     name: my-config-map
                     key: my-key
-          - description: "As a template string:"
-            value: |
-              - name: RELEASE_NAMESPACE
-                value: {{ .Release.Namespace }}
 
       command:
         type: array
@@ -630,7 +645,9 @@ properties:
       parameters:
         type: object
         additionalProperties:
-          type: [string, number, boolean, array]
+          type: [string, number, boolean, array, "null"]
+          items:
+            type: string
         default: {}
         description: |
           Sets {product} parameters (the `-p` argument of varnishd). Parameter names are converted from camelCase to snake_case, and arrays are joined with a comma. Parameters are passed in alphabetical order of their snake_case names, so `thread_pool_max` comes before `thread_pool_min`. Setting the same parameter twice with different spellings (e.g., `threadPoolMin` and `thread_pool_min`) fails rendering.
@@ -777,25 +794,34 @@ properties:
                   `server.mse4.persistence.bookSize` and `server.mse4.persistence.storeSize` must add up to 100% or `server.mse4.persistence.storageSize`. Only applicable if `server.mse4.config` is empty.
 
               labels:
-                $ref: "#/definitions/objectOrTemplate"
+                type: object
+                additionalProperties:
+                  type: string
+                x-type-label: object
                 default: {}
                 description: |
-                  Sets the extra labels for the PersistentVolumeClaim for MSE4. Can be set as an object or a template string.
+                  Sets the extra labels for the PersistentVolumeClaim for MSE4.
 
               annotations:
-                $ref: "#/definitions/objectOrTemplate"
+                type: object
+                additionalProperties:
+                  type: string
+                x-type-label: object
                 default: {}
                 description: |
-                  Sets the extra annotations for the PersistentVolumeClaim for MSE4. Can be set as an object or a template string.
+                  Sets the extra annotations for the PersistentVolumeClaim for MSE4.
 
               accessModes:
-                type: [array, "null"]
+                type: array
                 items:
                   type: string
+                  enum: [ReadWriteOnce, ReadOnlyMany, ReadWriteMany, ReadWriteOncePod]
+                minItems: 1
+                uniqueItems: true
                 x-type-label: array of strings
                 default: [ReadWriteOnce]
                 description: |
-                  Sets the storage access modes for the PersistentVolumeClaim for MSE4.
+                  Sets the storage access modes for the PersistentVolumeClaim for MSE4. At least one of `ReadWriteOnce`, `ReadOnlyMany`, `ReadWriteMany` or `ReadWriteOncePod`.
 
               storageClassName:
                 type: string
@@ -838,7 +864,7 @@ properties:
           Per-domain VCL routing (multi-tenant) and shared VCL files. When `server.vcls.routes` is set, the chart generates a routing VCL and a cmdfile from these settings, superseding `server.vclConfig`. `server.vcls.includes` works with or without routes.
         properties:
           routes:
-            type: [array, "null"]
+            type: array
             x-type-label: array of objects
             default: []
             description: |
@@ -863,11 +889,11 @@ properties:
               required: [vclContent]
               properties:
                 name:
-                  type: [string, "null"]
+                  type: string
                   description: |
                     The name of the route, used as a VCL label, so it must start with a letter. Defaults to the first hostname, prefixed with `route_` if it does not start with a letter, or to `any` for a route without hostnames.
                 hostnames:
-                  type: [array, "null"]
+                  type: array
                   x-type-label: array of strings
                   items:
                     type: string
@@ -951,7 +977,7 @@ properties:
               Configures the "sleep" delayed shutdown method.
             properties:
               seconds:
-                type: [integer, number, string]
+                $ref: "#/definitions/seconds"
                 default: 90
                 x-since:
                   cache: v1.1.0
@@ -965,7 +991,7 @@ properties:
               Configures the "mempool" delayed shutdown method.
             properties:
               pollSeconds:
-                type: [integer, number, string]
+                $ref: "#/definitions/seconds"
                 default: 1
                 x-since:
                   cache: v1.1.0
@@ -975,7 +1001,7 @@ properties:
                   This value requires tuning to traffic patterns. If the time between each traffic took more than `server.delayedShutdown.mempool.pollSeconds`, then {product} could be signaled to SIGHUP too early, leading to an HTTP 502 error on the load balancer (as {product} already stopped accepting connection).
 
               waitSeconds:
-                type: [integer, number, string]
+                $ref: "#/definitions/seconds"
                 default: 5
                 x-since:
                   cache: v1.1.0
@@ -990,7 +1016,7 @@ properties:
               Configures the "shutdown_delay" delayed shutdown method. It is similar to `sleep`, but uses the `shutdown_delay` feature of {product} (6.0.13r2 and newer) to perform the wait in-engine instead of relying on `preStop` and an external command.
             properties:
               seconds:
-                type: [integer, number, string]
+                $ref: "#/definitions/seconds"
                 default: 90
                 description: |
                   Sets the number of seconds to delay the shutdown in-engine. Only applicable when `server.delayedShutdown.method` is set to "shutdown_delay".
@@ -1035,10 +1061,12 @@ properties:
               Enables the [HorizontalPodAutoscaling][k8s-hpa] with the {product} Pod. `server.replicas` is ignored if autoscaling is enabled. Rendering fails when `server.kind` is `DaemonSet`, which has no replicas to scale.
 
           minReplicas:
-            $ref: "#/definitions/intOrDash"
-            default: "-"
+            type: [integer, "null"]
+            x-type-label: number
+            minimum: 0
+            default: null
             description: |
-              Sets the minimum number of replicas to always keep running. When set to "-", the value of `server.replicas` is used.
+              Sets the minimum number of replicas to always keep running. When null, the value of `server.replicas` is used.
 
           maxReplicas:
             type: integer
@@ -1048,13 +1076,13 @@ properties:
               Sets the maximum number of replicas to run at most.
 
           behavior:
-            $ref: "#/definitions/objectOrTemplate"
-            default: ""
+            type: object
+            default: {}
             x-since:
               cache: v1.1.0
               enterprise: v1.6.0
             description: |
-              Sets the [HorizontalPodAutoscaling][k8s-hpa] behavior. The value can be set as either an object or a template string.
+              Sets the [HorizontalPodAutoscaling][k8s-hpa] behavior.
             x-examples:
               - description: "For example:"
                 value:
@@ -1075,13 +1103,16 @@ properties:
                     selectPolicy: Max
 
           metrics:
-            $ref: "#/definitions/arrayOrTemplate"
-            default: ""
+            type: array
+            x-type-label: array of objects
+            items:
+              type: object
+            default: []
             description: |
-              Sets the [HorizontalPodAutoscaling][k8s-hpa] metrics. The value can be set as either an array or a template string.
+              Sets the [HorizontalPodAutoscaling][k8s-hpa] metrics. Without metrics, Kubernetes scales on an average CPU utilization of 80%.
             x-examples:
               - description: "For example:"
-                value: |
+                value:
                   - type: Resource
                     resource:
                       name: cpu
@@ -1104,24 +1135,28 @@ properties:
               Enables PodDisruptionBudget.
 
           minAvailable:
-            x-type-label: string or number
+            x-type-label: number or percentage
             anyOf:
               - type: integer
+                minimum: 0
               - type: string
-                pattern: "^([0-9]+%?)?$"
-            default: ""
+                pattern: "^(100|[1-9]?[0-9])%$"
+              - type: "null"
+            default: null
             x-since:
               enterprise: v1.2.0
             description: |
               Sets the number or percentage of pods that must be available after the eviction. Required if `server.pdb.enabled` is true and `server.pdb.maxUnavailable` is not set.
 
           maxUnavailable:
-            x-type-label: string or number
+            x-type-label: number or percentage
             anyOf:
               - type: integer
+                minimum: 0
               - type: string
-                pattern: "^([0-9]+%?)?$"
-            default: ""
+                pattern: "^(100|[1-9]?[0-9])%$"
+              - type: "null"
+            default: null
             x-since:
               enterprise: v1.2.0
             description: |
@@ -1140,16 +1175,22 @@ properties:
               Enables the [Service][k8s-service] for {product}.
 
           labels:
-            $ref: "#/definitions/objectOrTemplate"
+            type: object
+            additionalProperties:
+              type: string
+            x-type-label: object
             default: {}
             description: |
-              Applies extra labels to the Service. The value can be set as either an object or a template string.
+              Applies extra labels to the Service.
 
           annotations:
-            $ref: "#/definitions/objectOrTemplate"
+            type: object
+            additionalProperties:
+              type: string
+            x-type-label: object
             default: {}
             description: |
-              Applies extra annotations to the Service. The value can be set as either an object or a template string.
+              Applies extra annotations to the Service.
 
           type:
             type: string
@@ -1289,16 +1330,22 @@ properties:
               Enables the [Ingress][k8s-ingress] for {product}. Requires `server.http.enabled`; the Ingress targets the Service's `http` port (`server.service.http.port`).
 
           labels:
-            $ref: "#/definitions/objectOrTemplate"
+            type: object
+            additionalProperties:
+              type: string
+            x-type-label: object
             default: {}
             description: |
-              Applies extra labels to the Ingress. The value can be set as either an object or a template string.
+              Applies extra labels to the Ingress.
 
           annotations:
-            $ref: "#/definitions/objectOrTemplate"
+            type: object
+            additionalProperties:
+              type: string
+            x-type-label: object
             default: {}
             description: |
-              Applies extra annotations to the Ingress. The value can be set as either an object or a template string.
+              Applies extra annotations to the Ingress.
 
           ingressClassName:
             type: string
@@ -1333,7 +1380,7 @@ properties:
                   description: |
                     Sets the hostname to route traffic for.
                 paths:
-                  type: [array, "null"]
+                  type: array
                   items:
                     type: string
                   description: |
@@ -1354,7 +1401,7 @@ properties:
                       - chart-example.local
 
       securityContext:
-        $ref: "#/definitions/objectOrTemplate"
+        type: object
         default: {}
         description: |
           An object that conforms to the Kubernetes [securityContext][k8s-pod-v1-containers] definition of a Container.
@@ -1542,7 +1589,7 @@ properties:
               Sets the number of times when a consecutive failure response is considered a failure and the {product} Pod is considered unhealthy (i.e., down).
 
       resources:
-        $ref: "#/definitions/objectOrTemplate"
+        type: object
         default: {}
         description: |
           An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration can be used to limit resources consumed by the {product} container. The chart's init containers get the same resources.
@@ -1557,53 +1604,64 @@ properties:
                 memory: 128Mi
 
       nodeSelector:
-        $ref: "#/definitions/objectOrTemplate"
+        type: object
+        additionalProperties:
+          type: string
+        x-type-label: object
         default: {}
         description: |
-          An object that conforms to the Kubernetes [nodeSelector][k8s-pod-v1-pods] definition of a Pod. This configuration is used to select a node to schedule a Pod to. The value can be set as either an object or a template string.
+          An object that conforms to the Kubernetes [nodeSelector][k8s-pod-v1-pods] definition of a Pod. This configuration is used to select a node to schedule a Pod to.
         x-examples:
           - description: "For example:"
             value:
               beta.kubernetes.io/arch: amd64
 
       tolerations:
-        $ref: "#/definitions/arrayOrTemplate"
+        type: array
+        x-type-label: array of objects
+        items:
+          type: object
         default: []
         description: |
-          An array of objects that conforms to the Kubernetes [tolerations][k8s-pod-v1-pods] definition of a Pod. This configuration is used to allow the Pod to be scheduled to nodes with specific taints. The value can be set as either an array of objects or a template string.
+          An array of objects that conforms to the Kubernetes [tolerations][k8s-pod-v1-pods] definition of a Pod. This configuration is used to allow the Pod to be scheduled to nodes with specific taints.
 
       affinity:
-        x-type-label: object, template string or false
+        x-type-label: object, false or null
         anyOf:
-          - $ref: "#/definitions/objectOrTemplate"
+          - type: object
           - const: false
-        default: |
+          - type: "null"
+        default: null
+        x-default-text: null, a podAntiAffinity that runs each Pod of the release on a different node
+        description: |
+          An object that conforms to the Kubernetes [affinity][k8s-pod-v1-pods] definition of a Pod, used to control the scheduling of the Pods.
+
+          When null, the default, each {product} Pod of the release runs on a different node, with this podAntiAffinity:
+
+          ```yaml
           podAntiAffinity:
             requiredDuringSchedulingIgnoredDuringExecution:
-              - labelSelector:
-                  matchLabels:
-                    app.kubernetes.io/name: {{ include "varnish-common.name" . }}
-                    app.kubernetes.io/instance: {{ .Release.Name }}
-                topologyKey: kubernetes.io/hostname
-        x-default-text: |-
-          template string:
-              ```yaml
+              - topologyKey: kubernetes.io/hostname
+          ```
+
+          Set to `false` or `{}` to disable it. In `podAffinity` and `podAntiAffinity`, a term without `labelSelector` selects the Pods of the release (the `app.kubernetes.io/name` and `app.kubernetes.io/instance` labels), so the same affinity works for every release.
+        x-examples:
+          - description: "For example, to prefer spreading the Pods across zones instead:"
+            value:
               podAntiAffinity:
-                requiredDuringSchedulingIgnoredDuringExecution:
-                  - labelSelector:
-                      matchLabels:
-                        app.kubernetes.io/name: {{ include "varnish-common.name" . }}
-                        app.kubernetes.io/instance: {{ .Release.Name }}
-                    topologyKey: kubernetes.io/hostname
-              ```
-        description: |
-          This configuration is used to fine-grain control the scheduling of the Pod. By default, this is set to ensure all {product} Pods are always run in a different node. To disable this behavior, set to empty string ("") or `false`. The value can be set as either an object or a template string.
+                preferredDuringSchedulingIgnoredDuringExecution:
+                  - weight: 100
+                    podAffinityTerm:
+                      topologyKey: topology.kubernetes.io/zone
 
       topologySpreadConstraints:
-        $ref: "#/definitions/arrayOrTemplate"
+        type: array
+        x-type-label: array of objects
+        items:
+          type: object
         default: []
         description: |
-          A list that conforms to the Kubernetes [topologySpreadConstraints](https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/) definition of a Pod. This configuration is used to spread Pods evenly across zones, nodes or other topology domains. A constraint without a `labelSelector` (or with `labelSelector: null`) selects the Pods of this release. The value can be set as either an array or a template string. Not supported with `server.kind=DaemonSet`.
+          A list that conforms to the Kubernetes [topologySpreadConstraints](https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/) definition of a Pod. This configuration is used to spread Pods evenly across zones, nodes or other topology domains. A constraint without a `labelSelector` (or with `labelSelector: null`) selects the Pods of this release. Not supported with `server.kind=DaemonSet`.
 
           `matchLabelKeys: [pod-template-hash]` (Kubernetes 1.27+) is recommended with `server.kind=Deployment`. Without it, the Pods of the old and the new ReplicaSet are counted together during a rolling update, and the new Pods can end up unevenly spread once the old ones are gone.
         x-examples:
@@ -1697,9 +1755,9 @@ properties:
 
           extraEnvs:
             $ref: "#/definitions/env"
-            default: {}
+            default: null
             description: |
-              Sets additional environment variables for the varnishncsa container. Can be set as an object, an array of objects, or a template string.
+              Sets additional environment variables for the varnishncsa container. Can be set as an object or an array of objects.
             x-examples:
               - description: "For example, as an object:"
                 value:
@@ -1714,13 +1772,9 @@ properties:
                       configMapKeyRef:
                         name: my-config-map
                         key: my-key
-              - description: "As a template string:"
-                value: |
-                  - name: RELEASE_NAMESPACE
-                    value: {{ .Release.Namespace }}
 
           resources:
-            $ref: "#/definitions/objectOrTemplate"
+            type: object
             default: {}
             description: |
               An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration can be used to limit resources consumed by the varnishncsa container.
@@ -1763,7 +1817,7 @@ properties:
                 `varnish-otel` is included in the official `varnish` image since 9.0.3.
 
           securityContext:
-            $ref: "#/definitions/objectOrTemplate"
+            type: object
             default: {}
             x-since:
               enterprise: v1.7.0
@@ -1771,7 +1825,7 @@ properties:
               An object that conforms to the Kubernetes [securityContext][k8s-pod-v1-containers] definition of a Container. This securityContext will be set on the OTEL container. For setting securityContext on the Pod itself, see `global.podSecurityContext`. For setting securityContext on every container the chart creates, see `global.securityContext`.
 
           resources:
-            $ref: "#/definitions/objectOrTemplate"
+            type: object
             default: {}
             x-since:
               enterprise: v1.7.0
@@ -1784,7 +1838,7 @@ properties:
             x-since:
               enterprise: v1.7.0
             description: |
-              Sets environment variables of the OTEL container, typically to configure the OpenTelemetry exporters. See also the [OpenTelemetry environment variables specification](https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/). Can be set as an object, an array of objects, or a template string.
+              Sets environment variables of the OTEL container, typically to configure the OpenTelemetry exporters. See also the [OpenTelemetry environment variables specification](https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/). Can be set as an object or an array of objects.
             x-examples:
               - description: "For example:"
                 value:
@@ -1829,7 +1883,7 @@ properties:
                   Sets the tag for the Varnish Controller image. The Varnish Controller image used here must be the same version as the Varnish Controller.
 
           securityContext:
-            $ref: "#/definitions/objectOrTemplate"
+            type: object
             default: {}
             description: |
               An object that conforms to the Kubernetes [securityContext][k8s-pod-v1-containers] definition of a Container.
@@ -1838,9 +1892,9 @@ properties:
 
           extraEnvs:
             $ref: "#/definitions/env"
-            default: {}
+            default: null
             description: |
-              Sets the extra environment variables for Varnish Controller Agent. Can be set as either an object, an array of objects, or a template string.
+              Sets the extra environment variables for Varnish Controller Agent. Can be set as either an object or an array of objects.
 
               The agent is configured through environment variables, listed in the [Varnish Controller Agent documentation](https://docs.varnish-software.com/varnish-controller/installation/agents/). Use this key for the ones the chart doesn't set, such as `VARNISH_CONTROLLER_LOG` (log level), `VARNISH_CONTROLLER_TAGS` (comma-separated tags), `VARNISH_CONTROLLER_LATITUDE`, `VARNISH_CONTROLLER_LONGITUDE` and `VARNISH_CONTROLLER_PRIVATE_TOKEN`.
             x-examples:
@@ -1855,13 +1909,9 @@ properties:
                       secretKeyRef:
                         name: varnish-controller-agent
                         key: private-token
-              - description: "As a template string:"
-                value: |
-                  - name: RELEASE_NAMESPACE
-                    value: {{ .Release.Namespace }}
 
           extraArgs:
-            type: [array, "null"]
+            type: array
             x-type-label: array of strings
             items:
               type: [string, number, boolean]
@@ -1870,7 +1920,7 @@ properties:
               Sets the extra configuration args for Varnish Controller Agent.
 
           resources:
-            $ref: "#/definitions/objectOrTemplate"
+            type: object
             default: {}
             description: |
               An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration can be used to limit resources consumed by the Varnish Controller Agent container.
@@ -1914,25 +1964,34 @@ properties:
                   Mounts the volume with this name on `/var/lib/varnish-controller` to store the Varnish Controller Agent state. Works with every `server.kind`. The volume must be declared with `server.extraVolumes` or, for a StatefulSet, `server.extraVolumeClaimTemplates`. This configuration overrides `server.agent.persistence.enabled`.
 
               labels:
-                $ref: "#/definitions/objectOrTemplate"
+                type: object
+                additionalProperties:
+                  type: string
+                x-type-label: object
                 default: {}
                 description: |
-                  Sets the extra labels for the PersistentVolumeClaim for Varnish Controller Agent. Can be set as an object or a template string.
+                  Sets the extra labels for the PersistentVolumeClaim for Varnish Controller Agent.
 
               annotations:
-                $ref: "#/definitions/objectOrTemplate"
+                type: object
+                additionalProperties:
+                  type: string
+                x-type-label: object
                 default: {}
                 description: |
-                  Sets the extra annotations for the PersistentVolumeClaim for Varnish Controller Agent. Can be set as an object or a template string.
+                  Sets the extra annotations for the PersistentVolumeClaim for Varnish Controller Agent.
 
               accessModes:
-                type: [array, "null"]
+                type: array
                 x-type-label: array of strings
                 items:
                   type: string
+                  enum: [ReadWriteOnce, ReadOnlyMany, ReadWriteMany, ReadWriteOncePod]
+                minItems: 1
+                uniqueItems: true
                 default: [ReadWriteOnce]
                 description: |
-                  Sets the storage access modes for the PersistentVolumeClaim for Varnish Controller Agent.
+                  Sets the storage access modes for the PersistentVolumeClaim for Varnish Controller Agent. At least one of `ReadWriteOnce`, `ReadOnlyMany`, `ReadWriteMany` or `ReadWriteOncePod`.
 
               storageClassName:
                 type: string
@@ -1989,7 +2048,7 @@ properties:
                                 Sets the tag for the Varnish Controller VCLI image.
 
                         securityContext:
-                          $ref: "#/definitions/objectOrTemplate"
+                          type: object
                           default: {}
                           description: |
                             An object that conforms to the Kubernetes [securityContext][k8s-pod-v1-containers] definition of a Container.
@@ -2003,19 +2062,19 @@ properties:
                             The URL of the Varnish Controller API (APIGW) used by the VCLI container, for example `https://varnish-controller.example.com`. Required when `server.agent.autoRemove.vcli.internal.enabled` is false; ignored otherwise.
 
                         username:
-                          type: [string, integer]
+                          type: string
                           default: admin
                           description: |
                             Configures the username to connect to Varnish Controller API.
 
                         password:
-                          type: [string, integer]
+                          type: string
                           default: ""
                           description: |
                             The password of `server.agent.autoRemove.vcli.username` for the Varnish Controller API. When empty, `server.agent.autoRemove.vcli.passwordFrom` is used.
 
                         passwordFrom:
-                          type: [object, "null"]
+                          type: object
                           additionalProperties: false
                           description: |
                             Reads the Varnish Controller API password from a Kubernetes secret. Used when `server.agent.autoRemove.vcli.password` is empty. By default, it reads the admin password generated by the Varnish Controller Helm Chart in the "varnish-controller-credentials" secret.
@@ -2063,7 +2122,7 @@ properties:
                                 Configures Varnish Controller CLI container to use HTTPS instead of HTTP to communicate with the in-cluster Varnish Controller instance.
 
                         resources:
-                          $ref: "#/definitions/objectOrTemplate"
+                          type: object
                           default: {}
                           description: |
                             An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration can be used to limit resources consumed by the Varnish Controller VCLI container.
@@ -2079,9 +2138,9 @@ properties:
 
                         extraEnvs:
                           $ref: "#/definitions/env"
-                          default: {}
+                          default: null
                           description: |
-                            Sets the extra environment variables for Varnish Controller VCLI. Can be set as either an object, an array of objects, or a template string.
+                            Sets the extra environment variables for Varnish Controller VCLI. Can be set as either an object or an array of objects.
                           x-examples:
                             - description: "For example, as an object:"
                               value:
@@ -2096,10 +2155,6 @@ properties:
                                     configMapKeyRef:
                                       name: my-config-map
                                       key: my-key
-                            - description: "As a template string:"
-                              value: |
-                                - name: MY_ENV_VAR
-                                  value: value
 
                         extraVolumeMounts:
                           $ref: "#/definitions/arrayOrTemplate"
@@ -2116,7 +2171,7 @@ properties:
     x-docs-section: extraManifests
     x-since:
       enterprise: v1.2.1
-    type: [array, "null"]
+    type: array
     default: []
     description: |
       An array of objects to attach Kubernetes manifests to the workload.
@@ -2139,7 +2194,7 @@ properties:
           description: |
             The name of the manifest. Only used if `extraManifests[].checksum` is `true`.
         checksum:
-          type: [boolean, "null"]
+          type: boolean
           description: |
             Whether to attach the manifest's checksum to that of the workload in order to force an automatic rollout when the manifest is updated.
         data:
@@ -2196,8 +2251,6 @@ properties:
         anyOf:
           - type: integer
             minimum: 1
-          - type: string
-            pattern: "^([0-9]*[1-9][0-9]*)?$"
           - type: "null"
         default: null
         x-since:
@@ -2210,8 +2263,6 @@ properties:
         anyOf:
           - type: integer
             minimum: 0
-          - type: string
-            pattern: "^[0-9]*$"
           - type: "null"
         default: null
         x-since:

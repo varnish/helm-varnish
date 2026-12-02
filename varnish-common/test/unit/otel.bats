@@ -101,6 +101,20 @@ chart=$(chart_name)
     [ "${actual}" = '["/var/lib/varnish"]' ]
 }
 
+@test "Deployment/otel: no env when every variable is null" {
+    cd "$(chart_dir)"
+    local actual=$((helm template \
+        --set 'server.otel.enabled=true' \
+        --set-json 'server.otel.env={"OTEL_SERVICE_NAME":null}' \
+        --namespace default \
+        --show-only templates/deployment.yaml \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '.spec.template.spec.containers[] | select(.name == "'"${chart}"'-otel") | has("env")' |
+        tee -a /dev/stderr)
+
+    [ "${actual}" = 'false' ]
+}
+
 @test "Deployment/otel: uses the server image" {
     cd "$(chart_dir)"
     local object=$((helm template \

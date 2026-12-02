@@ -185,16 +185,22 @@ Sets up the NATS server
 {{- end }}
 
 {{/*
-Sets extra envs from either an array, an object, or a string.
+Sets extra envs from either an array or an object. In an object, a null value
+leaves the variable out.
 */}}
 {{- define "varnish-common.toEnv" }}
 {{- $tp := kindOf .envs }}
-{{- if eq $tp "string" }}
-{{- tpl .envs . | trim | nindent 0 }}
-{{- else if eq $tp "map" }}
+{{- if eq $tp "map" }}
 {{- range $k, $v := .envs }}
+{{- /* null leaves the variable out */}}
+{{- if not (kindIs "invalid" $v) }}
 - name: {{ $k | quote }}
-  value: {{ $v | quote }}
+{{- if kindIs "map" $v }}
+  {{- toYaml $v | nindent 2 }}
+{{- else }}
+  value: {{ include "varnish-common.intString" $v | quote }}
+{{- end }}
+{{- end }}
 {{- end }}
 {{- else if eq $tp "slice" }}
 {{- .envs | toYaml }}
@@ -202,8 +208,8 @@ Sets extra envs from either an array, an object, or a string.
 {{- end }}
 
 {{/*
-Renders `<fieldName>: <map>`: <section>.<fieldName> merged with global.<fieldName>
-(each an object or a template string), <section> winning. Renders nothing when empty.
+Renders `<fieldName>: <map>`: <section>.<fieldName> merged with global.<fieldName>,
+<section> winning. Renders nothing when empty.
 */}}
 {{- define "varnish-common.toYamlField" }}
 {{- $fieldName := .fieldName }}
@@ -211,30 +217,22 @@ Renders `<fieldName>: <map>`: <section>.<fieldName> merged with global.<fieldNam
 {{- range $s := (splitList "." .section) }}
 {{- $fieldValue = (get $fieldValue $s) }}
 {{- end }}
-{{- $fieldValue = (get $fieldValue $fieldName) }}
-{{- if (empty $fieldValue) }}
-{{- $fieldValue = (dict) }}
-{{- else if eq (kindOf $fieldValue) "string" }}
-{{- $fieldValue = (fromYaml (tpl $fieldValue .)) }}
-{{- end }}
-{{- $globalFieldValue := (get .Values.global $fieldName) }}
-{{- if eq (kindOf $globalFieldValue) "string" }}
-{{- $globalFieldValue = (fromYaml (tpl $globalFieldValue .)) }}
-{{- end }}
-{{- if not (empty $globalFieldValue) }}
-{{- $fieldValue = (merge $fieldValue $globalFieldValue) }}
-{{- end }}
-{{- if not (empty $fieldValue) }}
+{{- $fieldValue = merge (deepCopy (get $fieldValue $fieldName | default dict)) (get .Values.global $fieldName | default dict) }}
+{{- if $fieldValue }}
 {{- (dict $fieldName $fieldValue) | toYaml }}
 {{- end }}
 {{- end }}
 
 {{/*
-Stringifies a number, without the float notation YAML integers get (1000000 -> "1000000", not "1e+06").
+Stringifies a number, without the float notation YAML numbers get
+(1000000 -> "1000000", not "1e+06"; 1234567.5 -> "1234567.5", not "1.2345675e+06").
+toJson prints the shortest form that reads back as the same number, and unlike
+int64 doesn't wrap beyond 2^63 (1e19 -> "10000000000000000000"). It keeps the
+exponent from 1e21 up and below 1e-6.
 */}}
 {{- define "varnish-common.intString" }}
-{{- if and (kindIs "float64" .) (eq . (floor .)) }}
-{{- int64 . }}
+{{- if kindIs "float64" . }}
+{{- toJson . }}
 {{- else }}
 {{- . }}
 {{- end }}
@@ -267,12 +265,13 @@ consumed by cluster_auto_dns.vcl. Varnish Enterprise only.
 {{- fail (printf "cluster.fallback must be a positive integer, got '%s'" $fallback) }}
 {{- end }}
 {{- $extraEnvs := .Values.server.extraEnvs }}
-{{- if kindIs "string" $extraEnvs }}
-{{- $extraEnvs = fromYamlArray (tpl $extraEnvs .) }}
-{{- end }}
 {{- $extraEnvNames := list }}
 {{- if kindIs "map" $extraEnvs }}
-{{- $extraEnvNames = keys $extraEnvs }}
+{{- range $name, $value := $extraEnvs }}
+{{- if not (kindIs "invalid" $value) }}
+{{- $extraEnvNames = append $extraEnvNames $name }}
+{{- end }}
+{{- end }}
 {{- else if kindIs "slice" $extraEnvs }}
 {{- range $extraEnvs }}
 {{- if kindIs "map" . }}

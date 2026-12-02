@@ -49,9 +49,9 @@ load _helpers
     cd "$(chart_dir)"
     local object=$((helm template \
         --set 'server.http.enabled=false' \
-        --set 'server.startupProbe=' \
-        --set 'server.readinessProbe=' \
-        --set 'server.livenessProbe=' \
+        --set 'server.startupProbe=false' \
+        --set 'server.readinessProbe=false' \
+        --set 'server.livenessProbe=false' \
         --set 'server.tls.enabled=true' \
         --set 'server.tls.config=frontend = {}' \
         --namespace default \
@@ -196,4 +196,17 @@ load _helpers
     echo "${output}" >&2
     [ "${status}" -ne 0 ]
     [[ "${output}" == *"The Service needs a port: enable 'server.http.enabled' or 'server.tls.enabled', or disable 'server.service.enabled'"* ]]
+}
+
+@test "Service/extraServices: a named targetPort is quoted" {
+    schema_accepts --set 'server.service.extraServices[0].name=foo' --set 'server.service.extraServices[0].targetPort=on' \
+        --set 'server.service.extraServices[0].port=8088' --show-only templates/service.yaml
+    [[ "${output}" == *'targetPort: "on"'* ]]
+}
+
+@test "Service/extraServices: a headless Service fails with a named targetPort" {
+    schema_template --set server.service.type=ClusterIP --set server.service.clusterIP=None \
+        --set 'server.service.extraServices[0].name=foo' --set 'server.service.extraServices[0].targetPort=extra-foo'
+    [ "${status}" -ne 0 ]
+    [[ "${output}" == *"A headless Service needs a numeric target port"* ]]
 }

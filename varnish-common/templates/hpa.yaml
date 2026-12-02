@@ -1,4 +1,18 @@
 {{- if .Values.server.autoscaling.enabled }}
+{{- $minReplicas := .Values.server.autoscaling.minReplicas }}
+{{- $maxReplicas := .Values.server.autoscaling.maxReplicas }}
+{{- if kindIs "invalid" $minReplicas }}
+{{- $minReplicas = .Values.server.replicas }}
+{{- /* an explicit minReplicas of 0 is left to the API server: it is valid with the HPAScaleToZero feature gate */}}
+{{- if lt (int $minReplicas) 1 }}
+{{- fail (printf "'server.replicas' (%v) is used as the HorizontalPodAutoscaler minimum and must be at least 1: raise it or set 'server.autoscaling.minReplicas'" $minReplicas) }}
+{{- end }}
+{{- if gt (int $minReplicas) (int $maxReplicas) }}
+{{- fail (printf "'server.replicas' (%v) is used as the HorizontalPodAutoscaler minimum and is above 'server.autoscaling.maxReplicas' (%v): set 'server.autoscaling.minReplicas' or raise 'server.autoscaling.maxReplicas'" $minReplicas $maxReplicas) }}
+{{- end }}
+{{- else if gt (int $minReplicas) (int $maxReplicas) }}
+{{- fail (printf "'server.autoscaling.minReplicas' (%v) is above 'server.autoscaling.maxReplicas' (%v)" $minReplicas $maxReplicas) }}
+{{- end }}
 {{- $kubeVersion := $.Capabilities.KubeVersion.Version }}
 {{- $apiVersions := $.Capabilities.APIVersions }}
 {{- if $kubeVersion | semverCompare ">=1.26.0-0" -}}
@@ -22,24 +36,14 @@ spec:
     apiVersion: apps/v1
     kind: {{ .Values.server.kind }}
     name: {{ include "varnish-common.fullname" . }}
-  minReplicas: {{ if and (eq (kindOf .Values.server.autoscaling.minReplicas) "string") (eq .Values.server.autoscaling.minReplicas "-") }}{{ .Values.server.replicas }}{{ else }}{{ .Values.server.autoscaling.minReplicas }}{{ end }}
-  maxReplicas: {{ .Values.server.autoscaling.maxReplicas }}
-  {{- if not (empty .Values.server.autoscaling.behavior) }}
-  {{- $tp := kindOf .Values.server.autoscaling.behavior }}
+  minReplicas: {{ $minReplicas }}
+  maxReplicas: {{ $maxReplicas }}
+  {{- with .Values.server.autoscaling.behavior }}
   behavior:
-  {{- if eq $tp "string" }}
-    {{- tpl .Values.server.autoscaling.behavior . | trim | nindent 4 }}
-  {{- else }}
-    {{- toYaml .Values.server.autoscaling.behavior | nindent 4 }}
+    {{- toYaml . | nindent 4 }}
   {{- end }}
-  {{- end }}
-  {{- if not (empty .Values.server.autoscaling.metrics) }}
+  {{- with .Values.server.autoscaling.metrics }}
   metrics:
-  {{- $tp := kindOf .Values.server.autoscaling.metrics }}
-  {{- if eq $tp "string" }}
-    {{- tpl .Values.server.autoscaling.metrics . | trim | nindent 4 }}
-  {{- else }}
-    {{- toYaml .Values.server.autoscaling.metrics | nindent 4 }}
-  {{- end }}
+    {{- toYaml . | nindent 4 }}
   {{- end }}
 {{- end }}

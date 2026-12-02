@@ -87,77 +87,6 @@ teardown() {
     [ "${actual}" == '{"foo":"bar","hello":"world","runAsNonRoot":true,"runAsUser":1000}' ]
 }
 
-@test "${kind}: inherits securityContext from global and server with global as a templated string" {
-    cd "$(chart_dir)"
-
-    local securityContext="
-release-name: {{ .Release.Name }}
-release-namespace: {{ .Release.Namespace }}
-"
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --set "global.securityContext=${securityContext}" \
-        --set 'server.securityContext.runAsUser=1000' \
-        --set 'server.securityContext.foo=bar' \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) | tee -a /dev/stderr |
-        yq -r -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
-            .securityContext' | tee -a /dev/stderr)
-
-    [ "${actual}" == '{"foo":"bar","release-name":"release-name","release-namespace":"default","runAsUser":1000}' ]
-}
-
-@test "${kind}: inherits securityContext from global and server with server as a templated string" {
-    cd "$(chart_dir)"
-
-    local securityContext="
-release-name: {{ .Release.Name }}
-release-namespace: {{ .Release.Namespace }}
-"
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --set 'global.securityContext.hello=world' \
-        --set "server.securityContext=${securityContext}" \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) | tee -a /dev/stderr |
-        yq -r -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
-            .securityContext' | tee -a /dev/stderr)
-
-    # Note: values.yaml has 'global.securityContext.runAsNonRoot=true' as the default;
-    # we're testing that the values are merged and not replaced.
-    [ "${actual}" == '{"hello":"world","release-name":"release-name","release-namespace":"default","runAsNonRoot":true,"runAsUser":'"${default_uid}"'}' ]
-}
-
-@test "${kind}: inherits securityContext from global and server with both as a templated string" {
-    cd "$(chart_dir)"
-
-    local securityContext="
-release-name: {{ .Release.Name }}
-release-namespace: to-be-override
-"
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --set "global.securityContext=${securityContext}" \
-        --set 'server.securityContext=release-namespace: {{ .Release.Namespace }}' \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) | tee -a /dev/stderr |
-        yq -r -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
-            .securityContext' | tee -a /dev/stderr)
-
-    # Note: values.yaml has 'global.securityContext.runAsNonRoot=true' as the default;
-    # we're testing that the values are merged and not replaced.
-    [ "${actual}" == '{"release-name":"release-name","release-namespace":"default"}' ]
-}
-
 @test "${kind}: inherits labels from global" {
     cd "$(chart_dir)"
 
@@ -170,20 +99,6 @@ release-namespace: to-be-override
         yq -r -o=json -I=0 '.metadata.labels.hello' |
             tee -a /dev/stderr)
     [ "${actual}" == "varnish" ]
-}
-
-@test "${kind}: inherits labels from global as templated string" {
-    cd "$(chart_dir)"
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --set 'global.labels=hello: {{ .Release.Name }}' \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) | tee -a /dev/stderr |
-        yq -r -o=json -I=0 '.metadata.labels.hello' |
-            tee -a /dev/stderr)
-    [ "${actual}" == "release-name" ]
 }
 
 @test "${kind}: inherits annotations from global" {
@@ -200,20 +115,6 @@ release-namespace: to-be-override
     [ "${actual}" == "varnish" ]
 }
 
-@test "${kind}: inherits annotations from global as templated string" {
-    cd "$(chart_dir)"
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --set 'global.annotations=hello: {{ .Release.Name }}' \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) | tee -a /dev/stderr |
-        yq -r -o=json -I=0 '.metadata.annotations.hello' |
-            tee -a /dev/stderr)
-    [ "${actual}" == "release-name" ]
-}
-
 @test "${kind}: inherits podAnnotations from global" {
     cd "$(chart_dir)"
 
@@ -226,20 +127,6 @@ release-namespace: to-be-override
         yq -r -o=json -I=0 '.spec.template.metadata.annotations.hello' |
             tee -a /dev/stderr)
     [ "${actual}" == "varnish" ]
-}
-
-@test "${kind}: inherits podAnnotations from global as templated string" {
-    cd "$(chart_dir)"
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --set 'global.podAnnotations=hello: {{ .Release.Name }}' \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) | tee -a /dev/stderr |
-        yq -r -o=json -I=0 '.spec.template.metadata.annotations.hello' |
-            tee -a /dev/stderr)
-    [ "${actual}" == "release-name" ]
 }
 
 @test "${kind}: global.labels apply to the workload only" {
@@ -274,29 +161,6 @@ release-namespace: to-be-override
             tee -a /dev/stderr)
 
     [ "${actual}" == '{"app.kubernetes.io/instance":"release-name","app.kubernetes.io/name":"'"${chart}"'","foo":"bar"}' ]
-}
-
-@test "${kind}: inherits podLabels from global as templated string" {
-    cd "$(chart_dir)"
-
-    local labels="
-release-name: {{ .Release.Name }}
-release-namespace: {{ .Release.Namespace }}
-"
-
-    local object=$((helm template \
-        --set "server.kind=${kind}" \
-        --set "global.podLabels=${labels}" \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) |
-        tee -a /dev/stderr)
-
-    local actual=$(echo "$object" |
-        yq -r -o=json -I=0 '.spec.template.metadata.labels' |
-            tee -a /dev/stderr)
-
-    [ "${actual}" == '{"app.kubernetes.io/instance":"release-name","app.kubernetes.io/name":"'"${chart}"'","release-name":"release-name","release-namespace":"default"}' ]
 }
 
 @test "${kind}: global.podAnnotations are merged with the checksum annotations" {
@@ -550,9 +414,9 @@ release-namespace: {{ .Release.Namespace }}
         --set "server.kind=${kind}" \
         --set 'server.http.enabled=false' \
         --set 'server.service.enabled=false' \
-        --set 'server.startupProbe=' \
-        --set 'server.readinessProbe=' \
-        --set 'server.livenessProbe=' \
+        --set 'server.startupProbe=false' \
+        --set 'server.readinessProbe=false' \
+        --set 'server.livenessProbe=false' \
         --namespace default \
         --show-only ${template} \
         . || render_failed) |
@@ -592,8 +456,8 @@ release-namespace: {{ .Release.Namespace }}
         --set 'server.http.enabled=false' \
         --set 'server.service.enabled=false' \
         --set 'server.startupProbe.initialDelaySeconds=' \
-        --set 'server.readinessProbe=' \
-        --set 'server.livenessProbe=' \
+        --set 'server.readinessProbe=false' \
+        --set 'server.livenessProbe=false' \
         --namespace default \
         --show-only ${template} \
         .
@@ -609,7 +473,7 @@ release-namespace: {{ .Release.Namespace }}
         --set "server.kind=${kind}" \
         --set 'server.http.enabled=false' \
         --set 'server.service.enabled=false' \
-        --set 'server.livenessProbe=' \
+        --set 'server.livenessProbe=false' \
         --namespace default \
         --show-only ${template} \
         .
@@ -625,7 +489,7 @@ release-namespace: {{ .Release.Namespace }}
         --set "server.kind=${kind}" \
         --set 'server.http.enabled=false' \
         --set 'server.service.enabled=false' \
-        --set 'server.readinessProbe=' \
+        --set 'server.readinessProbe=false' \
         --namespace default \
         --show-only ${template} \
         .
@@ -1062,38 +926,6 @@ release-namespace: {{ .Release.Namespace }}
             .env[]? | select(.name == "BAZ")' |
             tee -a /dev/stderr)
     [ "${actual}" == '{"name":"BAZ","value":"bax"}' ]
-}
-
-@test "${kind}/extraEnvs: can be configured as a templated string" {
-    cd "$(chart_dir)"
-
-    local extraEnvs="
-- name: RELEASE_NAME
-  value: {{ .Release.Name }}
-- name: RELEASE_NAMESPACE
-  value: {{ .Release.Namespace }}"
-
-    local object=$((helm template \
-        --set "server.kind=${kind}" \
-        --set "server.extraEnvs=${extraEnvs}" \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) |
-        tee -a /dev/stderr)
-
-    local actual=$(echo "$object" |
-        yq -r -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
-            .env[]? | select(.name == "RELEASE_NAME")' |
-            tee -a /dev/stderr)
-    [ "${actual}" == '{"name":"RELEASE_NAME","value":"release-name"}' ]
-
-    local actual=$(echo "$object" |
-        yq -r -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
-            .env[]? | select(.name == "RELEASE_NAMESPACE")' |
-            tee -a /dev/stderr)
-    [ "${actual}" == '{"name":"RELEASE_NAMESPACE","value":"default"}' ]
 }
 
 @test "${kind}/extraEnvs: can be configured as a list" {
@@ -1602,7 +1434,7 @@ backend release-name {
         --set 'server.startupProbe.timeoutSeconds=2' \
         --set 'server.startupProbe.successThreshold=2' \
         --set 'server.startupProbe.failureThreshold=6' \
-        --set 'server.startupProbe.httpGet=' \
+        --set-json 'server.startupProbe.httpGet={}' \
         --namespace default \
         --show-only ${template} \
         . || render_failed) | tee -a /dev/stderr |
@@ -1634,6 +1466,41 @@ backend release-name {
             .startupProbe' | tee -a /dev/stderr)
 
     [ "${actual}" == '{"httpGet":{"port":6081,"httpHeaders":[{"name":"X-Health-Check","value":1}],"path":"/healthz"},"failureThreshold":6,"initialDelaySeconds":10,"periodSeconds":20,"successThreshold":2,"timeoutSeconds":2}' ]
+}
+
+@test "${kind}/startupProbe: can be configured with httpGet alone" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.startupProbe.httpGet.path=/health' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+            .startupProbe' | tee -a /dev/stderr)
+
+    [ "${actual}" == '{"httpGet":{"port":6081,"path":"/health"}}' ]
+}
+
+@test "${kind}/readinessProbe: a null httpGet from a later values file goes back to tcpSocket" {
+    cd "$(chart_dir)"
+    local base="${BATS_TEST_TMPDIR}/base.yaml" overlay="${BATS_TEST_TMPDIR}/overlay.yaml"
+    printf 'server:\n  readinessProbe:\n    httpGet:\n      path: /health\n' > "${base}"
+    printf 'server:\n  readinessProbe:\n    httpGet: null\n' > "${overlay}"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        -f "${base}" -f "${overlay}" \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+            .readinessProbe | keys' | tee -a /dev/stderr)
+
+    [ "${actual}" == '["tcpSocket","failureThreshold","initialDelaySeconds","periodSeconds","successThreshold","timeoutSeconds"]' ]
 }
 
 @test "${kind}/startupProbe: cannot override port in httpGet" {
@@ -1687,7 +1554,7 @@ backend release-name {
         --set 'server.readinessProbe.timeoutSeconds=2' \
         --set 'server.readinessProbe.successThreshold=2' \
         --set 'server.readinessProbe.failureThreshold=6' \
-        --set 'server.readinessProbe.httpGet=' \
+        --set-json 'server.readinessProbe.httpGet={}' \
         --namespace default \
         --show-only ${template} \
         . || render_failed) | tee -a /dev/stderr |
@@ -1765,7 +1632,7 @@ backend release-name {
 
     local actual=$((helm template \
         --set "server.kind=${kind}" \
-        --set 'server.readinessProbe=' \
+        --set 'server.readinessProbe=false' \
         --namespace default \
         --show-only ${template} \
         . || render_failed) | tee -a /dev/stderr |
@@ -1806,7 +1673,7 @@ backend release-name {
         --set 'server.livenessProbe.timeoutSeconds=2' \
         --set 'server.livenessProbe.successThreshold=2' \
         --set 'server.livenessProbe.failureThreshold=6' \
-        --set 'server.livenessProbe.httpGet=' \
+        --set-json 'server.livenessProbe.httpGet={}' \
         --namespace default \
         --show-only ${template} \
         . || render_failed) | tee -a /dev/stderr |
@@ -1866,7 +1733,7 @@ backend release-name {
 
     local actual=$((helm template \
         --set "server.kind=${kind}" \
-        --set 'server.livenessProbe=' \
+        --set 'server.livenessProbe=false' \
         --namespace default \
         --show-only ${template} \
         . || render_failed) | tee -a /dev/stderr |
@@ -2057,90 +1924,6 @@ backend release-name {
     [ "${actual}" == '{"limits":{"cpu":"500m","memory":"512Mi"},"requests":{"cpu":"100m","memory":"128Mi"}}' ]
 }
 
-@test "${kind}/resources: inherits resources from global and server with global as a templated string" {
-    cd "$(chart_dir)"
-
-    local resources="
-limits:
-  cpu: 500m
-  memory: 512Mi
-requests:
-  memory: 128Mi
-"
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --set 'global.resources.limits.cpu=100m' \
-        --set 'global.resources.requests.cpu=100m' \
-        --set "server.resources=${resources}" \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) | tee -a /dev/stderr |
-        yq -r -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
-            .resources' | tee -a /dev/stderr)
-
-    [ "${actual}" == '{"limits":{"cpu":"500m","memory":"512Mi"},"requests":{"cpu":"100m","memory":"128Mi"}}' ]
-}
-
-@test "${kind}/resources: inherits resources from global and server with server as a templated string" {
-    cd "$(chart_dir)"
-
-    local resources="
-limits:
-  cpu: 100m
-requests:
-  cpu: 100m
-"
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --set "global.resources=${resources}" \
-        --set 'server.resources.limits.cpu=500m' \
-        --set 'server.resources.limits.memory=512Mi' \
-        --set 'server.resources.requests.memory=128Mi' \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) | tee -a /dev/stderr |
-        yq -r -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
-            .resources' | tee -a /dev/stderr)
-
-    [ "${actual}" == '{"limits":{"cpu":"500m","memory":"512Mi"},"requests":{"cpu":"100m","memory":"128Mi"}}' ]
-}
-
-@test "${kind}/resources: inherits resources from global and server with both as a templated string" {
-    cd "$(chart_dir)"
-
-    local globalResources="
-limits:
-  cpu: 100m
-requests:
-  cpu: 100m
-"
-
-    local resources="
-limits:
-  cpu: 500m
-  memory: 512Mi
-requests:
-  memory: 128Mi
-"
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --set "global.resources=${globalResources}" \
-        --set "server.resources=${resources}" \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) | tee -a /dev/stderr |
-        yq -r -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
-            .resources' | tee -a /dev/stderr)
-
-    [ "${actual}" == '{"limits":{"cpu":"500m","memory":"512Mi"},"requests":{"cpu":"100m","memory":"128Mi"}}' ]
-}
-
 @test "${kind}/resources: not configured by default" {
     cd "$(chart_dir)"
 
@@ -2170,20 +1953,6 @@ requests:
     [ "${actual}" == '{"tier":"edge"}' ]
 }
 
-@test "${kind}/nodeSelector: can be as templated string" {
-    cd "$(chart_dir)"
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --set 'server.nodeSelector=tier: {{ .Release.Name }}-edge' \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) | tee -a /dev/stderr |
-        yq -r -o=json -I=0 '.spec.template.spec.nodeSelector' | tee -a /dev/stderr)
-
-    [ "${actual}" == '{"tier":"release-name-edge"}' ]
-}
-
 @test "${kind}/nodeSelector: not configured by default" {
     cd "$(chart_dir)"
 
@@ -2211,26 +1980,6 @@ requests:
         yq -r -o=json -I=0 '.spec.template.spec.tolerations' | tee -a /dev/stderr)
 
     [ "${actual}" == '[{"effect":"NoSchedule","key":"far-network-disk","operator":"Exists"}]' ]
-}
-
-@test "${kind}/tolerations: can be configured as templated string" {
-    cd "$(chart_dir)"
-
-    local tolerations='
-- key: ban-{{ .Release.Name }}
-  operator: Exists
-  effect: NoSchedule
-'
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --set "server.tolerations=${tolerations}" \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) | tee -a /dev/stderr |
-        yq -r -o=json -I=0 '.spec.template.spec.tolerations' | tee -a /dev/stderr)
-
-    [ "${actual}" == '[{"key":"ban-release-name","operator":"Exists","effect":"NoSchedule"}]' ]
 }
 
 @test "${kind}/tolerations: not configured by default" {
@@ -2296,46 +2045,6 @@ requests:
     [ "${actual}" == '[{"matchLabels":{"app.kubernetes.io/instance":"release-name","app.kubernetes.io/name":"'"${chart}"'"}}]' ]
 }
 
-@test "${kind}/topologySpreadConstraints: can be configured as templated string" {
-    cd "$(chart_dir)"
-
-    local topologySpreadConstraints='
-- maxSkew: 1
-  topologyKey: topology.kubernetes.io/zone
-  whenUnsatisfiable: DoNotSchedule
-  labelSelector:
-    matchLabels:
-      tier: {{ .Release.Name }}-edge
-- maxSkew: 1
-  topologyKey: kubernetes.io/hostname
-  whenUnsatisfiable: ScheduleAnyway
-'
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --set "server.topologySpreadConstraints=${topologySpreadConstraints}" \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) | tee -a /dev/stderr |
-        yq -r -o=json -I=0 '.spec.template.spec.topologySpreadConstraints' | tee -a /dev/stderr)
-
-    [ "${actual}" == '[{"labelSelector":{"matchLabels":{"tier":"release-name-edge"}},"maxSkew":1,"topologyKey":"topology.kubernetes.io/zone","whenUnsatisfiable":"DoNotSchedule"},{"labelSelector":{"matchLabels":{"app.kubernetes.io/instance":"release-name","app.kubernetes.io/name":"'"${chart}"'"}},"maxSkew":1,"topologyKey":"kubernetes.io/hostname","whenUnsatisfiable":"ScheduleAnyway"}]' ]
-}
-
-@test "${kind}/topologySpreadConstraints: not configured when the templated string renders empty" {
-    cd "$(chart_dir)"
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --set-json 'server.topologySpreadConstraints="{{- if .Values.server.hostNetwork }}- maxSkew: 1{{- end }}"' \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) | tee -a /dev/stderr |
-        yq -r -o=json -I=0 '.spec.template.spec | has("topologySpreadConstraints")' | tee -a /dev/stderr)
-
-    [ "${actual}" == 'false' ]
-}
-
 @test "${kind}/topologySpreadConstraints: not configured by default" {
     cd "$(chart_dir)"
 
@@ -2347,20 +2056,6 @@ requests:
         yq -r -o=json -I=0 '.spec.template.spec.topologySpreadConstraints' | tee -a /dev/stderr)
 
     [ "${actual}" == 'null' ]
-}
-
-@test "${kind}/topologySpreadConstraints: fails on a templated string that is not valid YAML" {
-    cd "$(chart_dir)"
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --set 'server.topologySpreadConstraints=- maxSkew: [' \
-        --namespace default \
-        --show-only ${template} \
-        . || true) 2>&1 |
-        tee -a /dev/stderr)
-
-    [[ "${actual}" == *"'server.topologySpreadConstraints' entries must be objects, got: error converting YAML to JSON"* ]]
 }
 
 @test "${kind}/topologySpreadConstraints: fails on a map instead of a list" {
@@ -2393,6 +2088,51 @@ requests:
     [[ "${actual}" == *"'server.topologySpreadConstraints' entries must be objects, got: <nil>"* ]]
 }
 
+@test "${kind}/affinity: one Pod per node by default" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '.spec.template.spec.affinity' | tee -a /dev/stderr)
+    [ "${actual}" == '{"podAntiAffinity":{"requiredDuringSchedulingIgnoredDuringExecution":[{"labelSelector":{"matchLabels":{"app.kubernetes.io/instance":"release-name","app.kubernetes.io/name":"'"${chart}"'"}},"topologyKey":"kubernetes.io/hostname"}]}}' ]
+}
+
+@test "${kind}/affinity: can be disabled with false or {}" {
+    cd "$(chart_dir)"
+    local v
+    for v in false '{}'; do
+        local actual=$((helm template \
+            --set "server.kind=${kind}" \
+            --set-json "server.affinity=${v}" \
+            --namespace default \
+            --show-only ${template} \
+            . || render_failed) | tee -a /dev/stderr |
+            yq -r -o=json -I=0 '.spec.template.spec.affinity' | tee -a /dev/stderr)
+        [ "${actual}" == 'null' ]
+    done
+}
+
+@test "${kind}/affinity: terms without labelSelector select the release's Pods" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.affinity.podAntiAffinity.preferredDuringSchedulingIgnoredDuringExecution[0].weight=100' \
+        --set 'server.affinity.podAntiAffinity.preferredDuringSchedulingIgnoredDuringExecution[0].podAffinityTerm.topologyKey=topology.kubernetes.io/zone' \
+        --set 'server.affinity.podAffinity.requiredDuringSchedulingIgnoredDuringExecution[0].topologyKey=kubernetes.io/hostname' \
+        --set 'server.affinity.podAffinity.requiredDuringSchedulingIgnoredDuringExecution[0].labelSelector.matchLabels.app=cache' \
+        --set 'server.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions[0].key=tier' \
+        --set 'server.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions[0].operator=Exists' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '.spec.template.spec.affinity' | tee -a /dev/stderr)
+    [ "${actual}" == '{"nodeAffinity":{"requiredDuringSchedulingIgnoredDuringExecution":{"nodeSelectorTerms":[{"matchExpressions":[{"key":"tier","operator":"Exists"}]}]}},"podAffinity":{"requiredDuringSchedulingIgnoredDuringExecution":[{"labelSelector":{"matchLabels":{"app":"cache"}},"topologyKey":"kubernetes.io/hostname"}]},"podAntiAffinity":{"preferredDuringSchedulingIgnoredDuringExecution":[{"podAffinityTerm":{"labelSelector":{"matchLabels":{"app.kubernetes.io/instance":"release-name","app.kubernetes.io/name":"'"${chart}"'"}},"topologyKey":"topology.kubernetes.io/zone"},"weight":100}]}}' ]
+}
+
 @test "${kind}/affinity: can be configured" {
     cd "$(chart_dir)"
 
@@ -2406,30 +2146,6 @@ requests:
         yq -r -o=json -I=0 '.spec.template.spec.affinity' | tee -a /dev/stderr)
 
     [ "${actual}" == '{"podAntiAffinity":{"requiredDuringSchedulingIgnoredDuringExecution":[{"labelSelector":{"matchLabels":{"foo":"bar"}},"topologyKey":"kubernetes.io/hostname"}]}}' ]
-}
-
-@test "${kind}/affinity: can be configured as templated string" {
-    cd "$(chart_dir)"
-
-    local affinity='
-podAntiAffinity:
-  requiredDuringSchedulingIgnoredDuringExecution:
-    - labelSelector:
-        matchLabels:
-          app.kubernetes.io/name: {{ include "'"${chart}"'.name" . }}
-          app.kubernetes.io/instance: {{ .Release.Name }}
-      topologyKey: kubernetes.io/hostname
-'
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --set "server.affinity=${affinity}" \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) | tee -a /dev/stderr |
-        yq -r -o=json -I=0 '.spec.template.spec.affinity' | tee -a /dev/stderr)
-
-    [ "${actual}" == '{"podAntiAffinity":{"requiredDuringSchedulingIgnoredDuringExecution":[{"labelSelector":{"matchLabels":{"app.kubernetes.io/name":"'"${chart}"'","app.kubernetes.io/instance":"release-name"}},"topologyKey":"kubernetes.io/hostname"}]}}' ]
 }
 
 @test "${kind}/mse4/config: disabled by default" {
@@ -3059,8 +2775,8 @@ env: {
         --set 'server.agent.enabled=true' \
         --set 'server.http.enabled=false' \
         --set 'server.service.enabled=false' \
-        --set 'server.livenessProbe=' \
-        --set 'server.readinessProbe=' \
+        --set 'server.livenessProbe=false' \
+        --set 'server.readinessProbe=false' \
         --namespace default \
         --show-only ${template} \
         .
@@ -3138,86 +2854,6 @@ env: {
     # Note: values.yaml has 'global.securityContext.runAsNonRoot=true' as the default;
     # we're testing that the values are merged and not replaced.
     [ "${actual}" == '{"foo":"baz","hello":"world","runAsNonRoot":true,"runAsUser":1001}' ]
-}
-
-@test "${kind}/agent: inherits securityContext from global and agent with global as a templated string" {
-    skip_unless_enterprise
-    cd "$(chart_dir)"
-
-    local securityContext="
-release-name: {{ .Release.Name }}
-release-namespace: {{ .Release.Namespace }}
-"
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --set 'server.agent.enabled=true' \
-        --set "global.securityContext=${securityContext}" \
-        --set 'server.securityContext.ignore-this=yes' \
-        --set 'server.agent.securityContext.runAsUser=1001' \
-        --set 'server.agent.securityContext.foo=baz' \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) | tee -a /dev/stderr |
-        yq -r -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-agent") |
-            .securityContext' | tee -a /dev/stderr)
-
-    [ "${actual}" == '{"foo":"baz","release-name":"release-name","release-namespace":"default","runAsUser":1001}' ]
-}
-
-@test "${kind}/agent: inherits securityContext from global and agent with agent as a templated string" {
-    skip_unless_enterprise
-    cd "$(chart_dir)"
-
-    local securityContext="
-release-name: {{ .Release.Name }}
-release-namespace: {{ .Release.Namespace }}
-"
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --set 'server.agent.enabled=true' \
-        --set 'global.securityContext.hello=world' \
-        --set 'server.securityContext.ignore-this=yes' \
-        --set "server.agent.securityContext=${securityContext}" \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) | tee -a /dev/stderr |
-        yq -r -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-agent") |
-            .securityContext' | tee -a /dev/stderr)
-
-    # Note: values.yaml has 'global.securityContext.runAsNonRoot=true' as the default;
-    # we're testing that the values are merged and not replaced.
-    [ "${actual}" == '{"hello":"world","release-name":"release-name","release-namespace":"default","runAsNonRoot":true,"runAsUser":'"${default_uid}"'}' ]
-}
-
-@test "${kind}/agent: inherits securityContext from global and agent with both as a templated string" {
-    skip_unless_enterprise
-    cd "$(chart_dir)"
-
-    local securityContext="
-release-name: {{ .Release.Name }}
-release-namespace: to-be-override
-"
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --set 'server.agent.enabled=true' \
-        --set "global.securityContext=${securityContext}" \
-        --set 'server.securityContext.ignore-this=yes' \
-        --set 'server.agent.securityContext=release-namespace: {{ .Release.Namespace }}' \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) | tee -a /dev/stderr |
-        yq -r -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-agent") |
-            .securityContext' | tee -a /dev/stderr)
-
-    # Note: values.yaml has 'global.securityContext.runAsNonRoot=true' as the default;
-    # we're testing that the values are merged and not replaced.
-    [ "${actual}" == '{"release-name":"release-name","release-namespace":"default"}' ]
 }
 
 @test "${kind}/agent: inherits nats configuration from global" {
@@ -3491,40 +3127,6 @@ EOT
     [ "${actual}" == '{"name":"BAZ","value":"bax"}' ]
 }
 
-@test "${kind}/agent/extraEnvs: can be configured as a templated string" {
-    skip_unless_enterprise
-    cd "$(chart_dir)"
-
-    local extraEnvs="
-- name: RELEASE_NAME
-  value: {{ .Release.Name }}
-- name: RELEASE_NAMESPACE
-  value: {{ .Release.Namespace }}"
-
-    local object=$((helm template \
-        --set "server.kind=${kind}" \
-        --set 'server.agent.enabled=true' \
-        --set "server.agent.extraEnvs=${extraEnvs}" \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) |
-        tee -a /dev/stderr)
-
-    local actual=$(echo "$object" |
-        yq -r -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-agent") |
-            .env[]? | select(.name == "RELEASE_NAME")' |
-            tee -a /dev/stderr)
-    [ "${actual}" == '{"name":"RELEASE_NAME","value":"release-name"}' ]
-
-    local actual=$(echo "$object" |
-        yq -r -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-agent") |
-            .env[]? | select(.name == "RELEASE_NAMESPACE")' |
-            tee -a /dev/stderr)
-    [ "${actual}" == '{"name":"RELEASE_NAMESPACE","value":"default"}' ]
-}
-
 @test "${kind}/agent/extraEnvs: can be configured as a list" {
     skip_unless_enterprise
     cd "$(chart_dir)"
@@ -3602,99 +3204,6 @@ EOT
         --set 'server.agent.resources.limits.cpu=500m' \
         --set 'server.agent.resources.limits.memory=512Mi' \
         --set 'server.agent.resources.requests.memory=128Mi' \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) | tee -a /dev/stderr |
-        yq -r -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-agent") |
-            .resources' | tee -a /dev/stderr)
-
-    [ "${actual}" == '{"limits":{"cpu":"500m","memory":"512Mi"},"requests":{"cpu":"100m","memory":"128Mi"}}' ]
-}
-
-@test "${kind}/agent/resources: inherits resources from global and agent with global as a templated string" {
-    skip_unless_enterprise
-    cd "$(chart_dir)"
-
-    local resources="
-limits:
-  cpu: 500m
-  memory: 512Mi
-requests:
-  memory: 128Mi
-"
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --set 'server.agent.enabled=true' \
-        --set 'global.resources.limits.cpu=100m' \
-        --set 'global.resources.requests.cpu=100m' \
-        --set 'server.resources.ignore-this=yes' \
-        --set "server.agent.resources=${resources}" \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) | tee -a /dev/stderr |
-        yq -r -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-agent") |
-            .resources' | tee -a /dev/stderr)
-
-    [ "${actual}" == '{"limits":{"cpu":"500m","memory":"512Mi"},"requests":{"cpu":"100m","memory":"128Mi"}}' ]
-}
-
-@test "${kind}/agent/resources: inherits resources from global and agent with server as a templated string" {
-    skip_unless_enterprise
-    cd "$(chart_dir)"
-
-    local resources="
-limits:
-  cpu: 100m
-requests:
-  cpu: 100m
-"
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --set 'server.agent.enabled=true' \
-        --set "global.resources=${resources}" \
-        --set 'server.resources.ignore-this=yes' \
-        --set 'server.agent.resources.limits.cpu=500m' \
-        --set 'server.agent.resources.limits.memory=512Mi' \
-        --set 'server.agent.resources.requests.memory=128Mi' \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) | tee -a /dev/stderr |
-        yq -r -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-agent") |
-            .resources' | tee -a /dev/stderr)
-
-    [ "${actual}" == '{"limits":{"cpu":"500m","memory":"512Mi"},"requests":{"cpu":"100m","memory":"128Mi"}}' ]
-}
-
-@test "${kind}/agent/resources: inherits resources from global and agent with both as a templated string" {
-    skip_unless_enterprise
-    cd "$(chart_dir)"
-
-    local globalResources="
-limits:
-  cpu: 100m
-requests:
-  cpu: 100m
-"
-
-    local resources="
-limits:
-  cpu: 500m
-  memory: 512Mi
-requests:
-  memory: 128Mi
-"
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --set 'server.agent.enabled=true' \
-        --set "global.resources=${globalResources}" \
-        --set 'server.resources.ignore-this=yes' \
-        --set "server.agent.resources=${resources}" \
         --namespace default \
         --show-only ${template} \
         . || render_failed) | tee -a /dev/stderr |
@@ -4355,41 +3864,6 @@ backend {{ .Release.Name }} {
     [ "${actual}" == '{"name":"BAZ","value":"bax"}' ]
 }
 
-@test "${kind}/agent/autoRemove/vcli/extraEnvs: can be configured as a templated string" {
-    skip_unless_enterprise
-    cd "$(chart_dir)"
-
-    local extraEnvs="
-- name: RELEASE_NAME
-  value: {{ .Release.Name }}
-- name: RELEASE_NAMESPACE
-  value: {{ .Release.Namespace }}"
-
-    local object=$((helm template \
-        --set "server.kind=${kind}" \
-        --set 'server.agent.enabled=true' \
-        --set "server.agent.autoRemove.method=vcli" \
-        --set "server.agent.autoRemove.vcli.extraEnvs=${extraEnvs}" \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) |
-        tee -a /dev/stderr)
-
-    local actual=$(echo "$object" |
-        yq -r -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-vcli") |
-            .env[]? | select(.name == "RELEASE_NAME")' |
-            tee -a /dev/stderr)
-    [ "${actual}" == '{"name":"RELEASE_NAME","value":"release-name"}' ]
-
-    local actual=$(echo "$object" |
-        yq -r -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-vcli") |
-            .env[]? | select(.name == "RELEASE_NAMESPACE")' |
-            tee -a /dev/stderr)
-    [ "${actual}" == '{"name":"RELEASE_NAMESPACE","value":"default"}' ]
-}
-
 @test "${kind}/agent/autoRemove/vcli/extraEnvs: can be configured as a list" {
     skip_unless_enterprise
     cd "$(chart_dir)"
@@ -4582,29 +4056,6 @@ backend {{ .Release.Name }} {
     [ "${actual}" == '{"hello":"world","runAsNonRoot":true,"runAsUser":'"${default_uid}"'}' ]
 }
 
-@test "${kind}/varnishncsa: inherits securityContext from global as a templated string" {
-    cd "$(chart_dir)"
-
-    local securityContext="
-release-name: {{ .Release.Name }}
-release-namespace: {{ .Release.Namespace }}
-"
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --set 'server.varnishncsa.enabled=true' \
-        --set "global.securityContext=${securityContext}" \
-        --set 'server.securityContext.ignore-this=yes' \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) | tee -a /dev/stderr |
-        yq -r -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-ncsa") |
-            .securityContext' | tee -a /dev/stderr)
-
-    [ "${actual}" == '{"release-name":"release-name","release-namespace":"default"}' ]
-}
-
 @test "${kind}/varnishncsa/extraArgs: no args by default" {
     cd "$(chart_dir)"
 
@@ -4661,27 +4112,6 @@ release-namespace: {{ .Release.Namespace }}
             .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-ncsa") | .args' |
             tee -a /dev/stderr)
     [ "${actual}" == '["-F","%h %r","-t","3"]' ]
-}
-
-@test "${kind}/varnishncsa/extraArgs: can be configured as string" {
-    cd "$(chart_dir)"
-
-    local object=$((helm template \
-        --set "server.kind=${kind}" \
-        --set 'server.varnishncsa.extraArgs=--help' \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) |
-        tee -a /dev/stderr)
-
-    local actual=$(echo "$object" |
-        yq -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-ncsa") |
-            .args' |
-            jq -r -c 'index(["--help"])' |
-            tee -a /dev/stderr)
-
-    [ "${actual}" != 'null' ]
 }
 
 @test "${kind}/varnishncsa: no -n" {
@@ -5135,38 +4565,6 @@ EOF
             .env[]? | select(.name == "BAZ")' |
             tee -a /dev/stderr)
     [ "${actual}" == '{"name":"BAZ","value":"bax"}' ]
-}
-
-@test "${kind}/extraEnvs: can be configured for varnishncsa as a templated string" {
-    cd "$(chart_dir)"
-
-    local extraEnvs="
-- name: RELEASE_NAME
-  value: {{ .Release.Name }}
-- name: RELEASE_NAMESPACE
-  value: {{ .Release.Namespace }}"
-
-    local object=$((helm template \
-        --set "server.kind=${kind}" \
-        --set "server.varnishncsa.extraEnvs=${extraEnvs}" \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) |
-        tee -a /dev/stderr)
-
-    local actual=$(echo "$object" |
-        yq -r -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-ncsa") |
-            .env[]? | select(.name == "RELEASE_NAME")' |
-            tee -a /dev/stderr)
-    [ "${actual}" == '{"name":"RELEASE_NAME","value":"release-name"}' ]
-
-    local actual=$(echo "$object" |
-        yq -r -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-ncsa") |
-            .env[]? | select(.name == "RELEASE_NAMESPACE")' |
-            tee -a /dev/stderr)
-    [ "${actual}" == '{"name":"RELEASE_NAMESPACE","value":"default"}' ]
 }
 
 @test "${kind}/extraEnvs: can be configured for varnishncsa as a list" {

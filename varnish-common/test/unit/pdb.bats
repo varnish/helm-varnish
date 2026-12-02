@@ -150,3 +150,29 @@ load _helpers
     [ "${status}" -ne 0 ]
     [[ "${output}" == *"'server.pdb.minAvailable' or 'server.pdb.maxUnavailable' must be set"* ]]
 }
+
+@test "PodDisruptionBudget: accepts 0" {
+    schema_accepts --set 'server.pdb.enabled=true' --set 'server.pdb.maxUnavailable=0' --show-only templates/pdb.yaml
+    [[ "${output}" == *"maxUnavailable: 0"* ]]
+    schema_accepts --set 'server.pdb.enabled=true' --set 'server.pdb.minAvailable=0' --show-only templates/pdb.yaml
+    [[ "${output}" == *"minAvailable: 0"* ]]
+}
+
+@test "PodDisruptionBudget: fails when both minAvailable and maxUnavailable are set" {
+    schema_template --set 'server.pdb.enabled=true' --set 'server.pdb.minAvailable=1' --set 'server.pdb.maxUnavailable=1'
+    [ "${status}" -ne 0 ]
+    [[ "${output}" == *"only one of 'server.pdb.minAvailable' and 'server.pdb.maxUnavailable' can be set"* ]]
+}
+
+@test "PodDisruptionBudget: rejects negative numbers" {
+    schema_rejects "at '/server/pdb/minAvailable'" --set 'server.pdb.enabled=true' --set 'server.pdb.minAvailable=-1'
+}
+
+@test "PodDisruptionBudget: rejects strings that are not percentages" {
+    local v
+    for v in 1 150% abc; do
+        schema_rejects "at '/server/pdb/minAvailable'" --set 'server.pdb.enabled=true' --set-string "server.pdb.minAvailable=${v}"
+    done
+    schema_rejects "at '/server/pdb/maxUnavailable'" --set 'server.pdb.enabled=true' --set 'server.pdb.maxUnavailable='
+    schema_accepts --set 'server.pdb.enabled=true' --set 'server.pdb.maxUnavailable=100%' --show-only templates/pdb.yaml
+}
