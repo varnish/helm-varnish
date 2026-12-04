@@ -404,9 +404,7 @@ global:
 
 An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. These resources are set on every container the chart creates, merged with the container's own resources (e.g., `server.resources`, `server.varnishncsa.resources`, `server.otel.resources`), which take precedence. The chart's init containers get the same resources as the Varnish Cache container. Containers from `server.extraContainers` and `server.extraInitContainers` don't get them.
 
-Leave `limits.cpu` out unless something requires it. For the reasons, see `server.resources`.
-
-The Varnish Cache container gets these values too, unless `server.resources` overrides them: size them for the sidecars, and set `server.resources` as well.
+For CPU limits, see `server.resources`.
 
 For example:
 
@@ -1530,11 +1528,7 @@ Sets the number of times when a consecutive failure response is considered a fai
 
 An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration sets the resources requested by the Varnish Cache container, and the limits on what it consumes. The chart's init containers get the same resources.
 
-Set `requests.cpu` to what Varnish Cache needs, and leave `limits.cpu` out, here and in `global.resources`, which also applies to the Varnish Cache container. A container that uses up its CPU limit is throttled until the next quota period (100ms by default), even when the node has idle CPUs. Varnish Cache runs many threads and can use up its quota early in a period, which shows as latency spikes and, in bad cases, as timeouts on HTTP probes. The limit isn't what protects the other Pods either: under contention, the node shares its CPUs in proportion to the CPU requests of the containers, so each Pod is protected by its own request.
-
-Only set `limits.cpu` when something requires it: a ResourceQuota that restricts `limits.cpu`, a LimitRange (which otherwise applies its default limit, and rejects the Pod when that default is lower than the request), a platform that enforces limits, or the Guaranteed QoS class (requests equal to limits, for CPU and memory, on every container of the Pod), which the kubelet's `static` CPU manager policy also needs, with an integer CPU count, to pin CPUs.
-
-Memory is different: a container that goes over its memory limit is killed, not slowed down. Keep `limits.memory`, and set it to `requests.memory` so that the Pod never uses more memory than the scheduler reserved for it.
+Prefer `requests.cpu` to `limits.cpu`: a CPU limit throttles Varnish Cache even when the node has idle CPUs. Only set one when the cluster requires it.
 
 For example:
 
@@ -1740,7 +1734,7 @@ server:
 
 - Type: object
 
-An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration sets the resources requested by the varnishncsa container, and the limits on what it consumes. Leave `limits.cpu` out unless something requires it. For the reasons, see `server.resources`.
+An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration sets the resources requested by the varnishncsa container, and the limits on what it consumes.
 
 For example:
 
@@ -1796,7 +1790,7 @@ An object that conforms to the Kubernetes [securityContext][k8s-pod-v1-container
 
 - Type: object
 
-An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration sets the resources requested by the OTEL container, and the limits on what it consumes. Leave `limits.cpu` out unless something requires it. For the reasons, see `server.resources`.
+An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration sets the resources requested by the OTEL container, and the limits on what it consumes.
 
 For example:
 
