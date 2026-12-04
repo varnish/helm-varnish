@@ -402,18 +402,19 @@ global:
 
 - Type: object
 
-An object that conforms to the Kubernetes resources definition of a Container. These resources are set on every container the chart creates, merged with the container's own resources (e.g., `server.resources`, `server.varnishncsa.resources`, `server.otel.resources`), which take precedence. The chart's init containers get the same resources as the Varnish Cache container. Containers from `server.extraContainers` and `server.extraInitContainers` don't get them.
+An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. These resources are set on every container the chart creates, merged with the container's own resources (e.g., `server.resources`, `server.varnishncsa.resources`, `server.otel.resources`), which take precedence. The chart's init containers get the same resources as the Varnish Cache container. Containers from `server.extraContainers` and `server.extraInitContainers` don't get them.
+
+For CPU limits, see `server.resources`.
 
 For example:
 
 ```yaml
 global:
   resources:
-    limits:
-      cpu: "100m"
-      memory: "128Mi"
     requests:
       cpu: "100m"
+      memory: "128Mi"
+    limits:
       memory: "128Mi"
 ```
 
@@ -1525,19 +1526,20 @@ Sets the number of times when a consecutive failure response is considered a fai
 
 - Type: object
 
-An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration can be used to limit resources consumed by the Varnish Cache container. The chart's init containers get the same resources.
+An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration sets the resources requested by the Varnish Cache container, and the limits on what it consumes. The chart's init containers get the same resources.
+
+Prefer `requests.cpu` to `limits.cpu`: a CPU limit throttles Varnish Cache even when the node has idle CPUs. Only set one when the cluster requires it.
 
 For example:
 
 ```yaml
 server:
   resources:
-    limits:
-      cpu: "100m"
-      memory: "128Mi"
     requests:
-      cpu: "100m"
-      memory: "128Mi"
+      cpu: "2"
+      memory: "4Gi"
+    limits:
+      memory: "4Gi"
 ```
 
 **server.nodeSelector**
@@ -1732,7 +1734,7 @@ server:
 
 - Type: object
 
-An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration can be used to limit resources consumed by the varnishncsa container.
+An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration sets the resources requested by the varnishncsa container, and the limits on what it consumes.
 
 For example:
 
@@ -1740,11 +1742,10 @@ For example:
 server:
   varnishncsa:
     resources:
-      limits:
-        cpu: "100m"
-        memory: "128Mi"
       requests:
         cpu: "100m"
+        memory: "128Mi"
+      limits:
         memory: "128Mi"
 ```
 
@@ -1789,7 +1790,20 @@ An object that conforms to the Kubernetes [securityContext][k8s-pod-v1-container
 
 - Type: object
 
-An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration can be used to limit resources consumed by the OTEL container.
+An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration sets the resources requested by the OTEL container, and the limits on what it consumes.
+
+For example:
+
+```yaml
+server:
+  otel:
+    resources:
+      requests:
+        cpu: "100m"
+        memory: "128Mi"
+      limits:
+        memory: "128Mi"
+```
 
 **server.otel.env**
 

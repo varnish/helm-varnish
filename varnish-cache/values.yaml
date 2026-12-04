@@ -98,20 +98,23 @@ global:
   #     varnish-software.com/tier: edge
   podLabels: {}
 
-  # An object that conforms to the Kubernetes resources definition of a Container. These
-  # resources are set on every container the chart creates, merged with the container's
-  # own resources (e.g., `server.resources`, `server.varnishncsa.resources`,
-  # `server.otel.resources`), which take precedence. The chart's init containers get the
-  # same resources as the Varnish Cache container. Containers from
-  # `server.extraContainers` and `server.extraInitContainers` don't get them.
+  # An object that conforms to the Kubernetes
+  # [resources](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#containers)
+  # definition of a Container. These resources are set on every container the chart
+  # creates, merged with the container's own resources (e.g., `server.resources`,
+  # `server.varnishncsa.resources`, `server.otel.resources`), which take precedence. The
+  # chart's init containers get the same resources as the Varnish Cache container.
+  # Containers from `server.extraContainers` and `server.extraInitContainers` don't get
+  # them.
+  #
+  # For CPU limits, see `server.resources`.
   # Type: object
   # Example:
   #   resources:
-  #     limits:
-  #       cpu: "100m"
-  #       memory: "128Mi"
   #     requests:
   #       cpu: "100m"
+  #       memory: "128Mi"
+  #     limits:
   #       memory: "128Mi"
   resources: {}
 
@@ -886,17 +889,20 @@ server:
 
   # An object that conforms to the Kubernetes
   # [resources](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#containers)
-  # definition of a Container. This configuration can be used to limit resources consumed
-  # by the Varnish Cache container. The chart's init containers get the same resources.
+  # definition of a Container. This configuration sets the resources requested by the
+  # Varnish Cache container, and the limits on what it consumes. The chart's init
+  # containers get the same resources.
+  #
+  # Prefer `requests.cpu` to `limits.cpu`: a CPU limit throttles Varnish Cache even when
+  # the node has idle CPUs. Only set one when the cluster requires it.
   # Type: object
   # Example:
   #   resources:
-  #     limits:
-  #       cpu: "100m"
-  #       memory: "128Mi"
   #     requests:
-  #       cpu: "100m"
-  #       memory: "128Mi"
+  #       cpu: "2"
+  #       memory: "4Gi"
+  #     limits:
+  #       memory: "4Gi"
   resources: {}
 
   # An object that conforms to the Kubernetes
@@ -1050,16 +1056,15 @@ server:
 
     # An object that conforms to the Kubernetes
     # [resources](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#containers)
-    # definition of a Container. This configuration can be used to limit resources
-    # consumed by the varnishncsa container.
+    # definition of a Container. This configuration sets the resources requested by the
+    # varnishncsa container, and the limits on what it consumes.
     # Type: object
     # Example:
     #   resources:
-    #     limits:
-    #       cpu: "100m"
-    #       memory: "128Mi"
     #     requests:
     #       cpu: "100m"
+    #       memory: "128Mi"
+    #     limits:
     #       memory: "128Mi"
     resources: {}
 
@@ -1097,9 +1102,16 @@ server:
 
     # An object that conforms to the Kubernetes
     # [resources](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#containers)
-    # definition of a Container. This configuration can be used to limit resources
-    # consumed by the OTEL container.
+    # definition of a Container. This configuration sets the resources requested by the
+    # OTEL container, and the limits on what it consumes.
     # Type: object
+    # Example:
+    #   resources:
+    #     requests:
+    #       cpu: "100m"
+    #       memory: "128Mi"
+    #     limits:
+    #       memory: "128Mi"
     resources: {}
 
     # Sets environment variables of the OTEL container, typically to configure the

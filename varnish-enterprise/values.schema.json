@@ -267,15 +267,14 @@
         "resources": {
           "type": "object",
           "default": {},
-          "description": "An object that conforms to the Kubernetes resources definition of a Container. These resources are set on every container the chart creates, merged with the container's own resources (e.g., `server.resources`, `server.varnishncsa.resources`, `server.otel.resources`), which take precedence. The chart's init containers get the same resources as the Varnish Enterprise container. Containers from `server.extraContainers` and `server.extraInitContainers` don't get them.\n",
+          "description": "An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. These resources are set on every container the chart creates, merged with the container's own resources (e.g., `server.resources`, `server.varnishncsa.resources`, `server.otel.resources`), which take precedence. The chart's init containers get the same resources as the Varnish Enterprise container. Containers from `server.extraContainers` and `server.extraInitContainers` don't get them.\n\nFor CPU limits, see `server.resources`.\n",
           "examples": [
             {
-              "limits": {
+              "requests": {
                 "cpu": "100m",
                 "memory": "128Mi"
               },
-              "requests": {
-                "cpu": "100m",
+              "limits": {
                 "memory": "128Mi"
               }
             }
@@ -1480,16 +1479,15 @@
         "resources": {
           "type": "object",
           "default": {},
-          "description": "An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration can be used to limit resources consumed by the Varnish Enterprise container. The chart's init containers get the same resources.\n",
+          "description": "An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration sets the resources requested by the Varnish Enterprise container, and the limits on what it consumes. The chart's init containers get the same resources.\n\nPrefer `requests.cpu` to `limits.cpu`: a CPU limit throttles Varnish Enterprise even when the node has idle CPUs. Only set one when the cluster requires it.\n",
           "examples": [
             {
-              "limits": {
-                "cpu": "100m",
-                "memory": "128Mi"
-              },
               "requests": {
-                "cpu": "100m",
-                "memory": "128Mi"
+                "cpu": "2",
+                "memory": "4Gi"
+              },
+              "limits": {
+                "memory": "4Gi"
               }
             }
           ]
@@ -1688,15 +1686,14 @@
             "resources": {
               "type": "object",
               "default": {},
-              "description": "An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration can be used to limit resources consumed by the varnishncsa container.\n",
+              "description": "An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration sets the resources requested by the varnishncsa container, and the limits on what it consumes.\n",
               "examples": [
                 {
-                  "limits": {
+                  "requests": {
                     "cpu": "100m",
                     "memory": "128Mi"
                   },
-                  "requests": {
-                    "cpu": "100m",
+                  "limits": {
                     "memory": "128Mi"
                   }
                 }
@@ -1730,7 +1727,18 @@
             "resources": {
               "type": "object",
               "default": {},
-              "description": "An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration can be used to limit resources consumed by the OTEL container.\n"
+              "description": "An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration sets the resources requested by the OTEL container, and the limits on what it consumes.\n",
+              "examples": [
+                {
+                  "requests": {
+                    "cpu": "100m",
+                    "memory": "128Mi"
+                  },
+                  "limits": {
+                    "memory": "128Mi"
+                  }
+                }
+              ]
             },
             "env": {
               "$ref": "#/definitions/env",
@@ -1818,15 +1826,14 @@
             "resources": {
               "type": "object",
               "default": {},
-              "description": "An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration can be used to limit resources consumed by the Varnish Controller Agent container.\n",
+              "description": "An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration sets the resources requested by the Varnish Controller Agent container, and the limits on what it consumes.\n",
               "examples": [
                 {
-                  "limits": {
+                  "requests": {
                     "cpu": "100m",
                     "memory": "128Mi"
                   },
-                  "requests": {
-                    "cpu": "100m",
+                  "limits": {
                     "memory": "128Mi"
                   }
                 }
@@ -2009,15 +2016,14 @@
                     "resources": {
                       "type": "object",
                       "default": {},
-                      "description": "An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration can be used to limit resources consumed by the Varnish Controller VCLI container.\n",
+                      "description": "An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration sets the resources requested by the Varnish Controller VCLI container, and the limits on what it consumes.\n",
                       "examples": [
                         {
-                          "limits": {
+                          "requests": {
                             "cpu": "100m",
                             "memory": "128Mi"
                           },
-                          "requests": {
-                            "cpu": "100m",
+                          "limits": {
                             "memory": "128Mi"
                           }
                         }
