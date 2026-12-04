@@ -279,15 +279,18 @@ properties:
         x-since:
           enterprise: v1.5.0
         description: |
-          An object that conforms to the Kubernetes resources definition of a Container. These resources are set on every container the chart creates, merged with the container's own resources (e.g., `server.resources`, `server.varnishncsa.resources`, `server.otel.resources`), which take precedence. The chart's init containers get the same resources as the {product} container. Containers from `server.extraContainers` and `server.extraInitContainers` don't get them.
+          An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. These resources are set on every container the chart creates, merged with the container's own resources (e.g., `server.resources`, `server.varnishncsa.resources`, `server.otel.resources`), which take precedence. The chart's init containers get the same resources as the {product} container. Containers from `server.extraContainers` and `server.extraInitContainers` don't get them.
+
+          Leave `limits.cpu` out unless something requires it. For the reasons, see `server.resources`.
+
+          The {product} container gets these values too, unless `server.resources` overrides them: size them for the sidecars, and set `server.resources` as well.
         x-examples:
           - description: "For example:"
             value:
-              limits:
-                cpu: 100m
-                memory: 128Mi
               requests:
                 cpu: 100m
+                memory: 128Mi
+              limits:
                 memory: 128Mi
 
       natsServer:
@@ -1592,16 +1595,21 @@ properties:
         type: object
         default: {}
         description: |
-          An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration can be used to limit resources consumed by the {product} container. The chart's init containers get the same resources.
+          An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration sets the resources requested by the {product} container, and the limits on what it consumes. The chart's init containers get the same resources.
+
+          Set `requests.cpu` to what {product} needs, and leave `limits.cpu` out, here and in `global.resources`, which also applies to the {product} container. A container that uses up its CPU limit is throttled until the next quota period (100ms by default), even when the node has idle CPUs. {product} runs many threads and can use up its quota early in a period, which shows as latency spikes and, in bad cases, as timeouts on HTTP probes. The limit isn't what protects the other Pods either: under contention, the node shares its CPUs in proportion to the CPU requests of the containers, so each Pod is protected by its own request.
+
+          Only set `limits.cpu` when something requires it: a ResourceQuota that restricts `limits.cpu`, a LimitRange (which otherwise applies its default limit, and rejects the Pod when that default is lower than the request), a platform that enforces limits, or the Guaranteed QoS class (requests equal to limits, for CPU and memory, on every container of the Pod), which the kubelet's `static` CPU manager policy also needs, with an integer CPU count, to pin CPUs.
+
+          Memory is different: a container that goes over its memory limit is killed, not slowed down. Keep `limits.memory`, and set it to `requests.memory` so that the Pod never uses more memory than the scheduler reserved for it.
         x-examples:
           - description: "For example:"
             value:
-              limits:
-                cpu: 100m
-                memory: 128Mi
               requests:
-                cpu: 100m
-                memory: 128Mi
+                cpu: "2"
+                memory: 4Gi
+              limits:
+                memory: 4Gi
 
       nodeSelector:
         type: object
@@ -1777,15 +1785,14 @@ properties:
             type: object
             default: {}
             description: |
-              An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration can be used to limit resources consumed by the varnishncsa container.
+              An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration sets the resources requested by the varnishncsa container, and the limits on what it consumes. Leave `limits.cpu` out unless something requires it. For the reasons, see `server.resources`.
             x-examples:
               - description: "For example:"
                 value:
-                  limits:
-                    cpu: 100m
-                    memory: 128Mi
                   requests:
                     cpu: 100m
+                    memory: 128Mi
+                  limits:
                     memory: 128Mi
 
           extraVolumeMounts:
@@ -1830,7 +1837,15 @@ properties:
             x-since:
               enterprise: v1.7.0
             description: |
-              An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration can be used to limit resources consumed by the OTEL container.
+              An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration sets the resources requested by the OTEL container, and the limits on what it consumes. Leave `limits.cpu` out unless something requires it. For the reasons, see `server.resources`.
+            x-examples:
+              - description: "For example:"
+                value:
+                  requests:
+                    cpu: 100m
+                    memory: 128Mi
+                  limits:
+                    memory: 128Mi
 
           env:
             $ref: "#/definitions/env"
@@ -1923,15 +1938,14 @@ properties:
             type: object
             default: {}
             description: |
-              An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration can be used to limit resources consumed by the Varnish Controller Agent container.
+              An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration sets the resources requested by the Varnish Controller Agent container, and the limits on what it consumes. Leave `limits.cpu` out unless something requires it. For the reasons, see `server.resources`.
             x-examples:
               - description: "For example:"
                 value:
-                  limits:
-                    cpu: 100m
-                    memory: 128Mi
                   requests:
                     cpu: 100m
+                    memory: 128Mi
+                  limits:
                     memory: 128Mi
 
           extraVolumeMounts:
@@ -2125,15 +2139,14 @@ properties:
                           type: object
                           default: {}
                           description: |
-                            An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration can be used to limit resources consumed by the Varnish Controller VCLI container.
+                            An object that conforms to the Kubernetes [resources][k8s-pod-v1-containers] definition of a Container. This configuration sets the resources requested by the Varnish Controller VCLI container, and the limits on what it consumes. Leave `limits.cpu` out unless something requires it. For the reasons, see `server.resources`.
                           x-examples:
                             - description: "For example:"
                               value:
-                                limits:
-                                  cpu: 100m
-                                  memory: 128Mi
                                 requests:
                                   cpu: 100m
+                                  memory: 128Mi
+                                limits:
                                   memory: 128Mi
 
                         extraEnvs:
