@@ -1294,14 +1294,6 @@ server:
     #       value: {{ .Release.Namespace }}
     extraEnvs: {}
 
-    # An object that conforms to the Kubernetes [startupProbe](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#containers) definition
-    # of a Container. The probe is disabled when empty. The probe command is set by the chart.
-    # Example:
-    #   startupProbe:
-    #     periodSeconds: 5
-    #     failureThreshold: 10
-    startupProbe: {}
-
     # An object that conforms to the Kubernetes [resources](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#containers)
     # definition of a Container. This configuration can be used to limit resources consumed
     # by the varnishncsa container.

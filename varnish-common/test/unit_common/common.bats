@@ -6282,7 +6282,6 @@ release-namespace: to-be-override
     local object=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.workDir=' \
-        --set 'server.varnishncsa.startupProbe.periodSeconds=5' \
         --set-json 'server.varnishncsa.extraArgs=[]' \
         --namespace default \
         --show-only ${template} \
@@ -6297,9 +6296,6 @@ release-namespace: to-be-override
 
     local actual=$(echo "$container" | yq -o=json -I=0 '.args' | tee -a /dev/stderr)
     [ "${actual}" == 'null' ]
-
-    local actual=$(echo "$container" | yq -r '.startupProbe.exec.command[2]' | tee -a /dev/stderr)
-    [ "${actual}" == '/usr/bin/varnishncsa -d -t3' ]
 }
 
 @test "${kind}/varnishncsa/image: inherit from ${chart} by default" {
@@ -6344,42 +6340,6 @@ release-namespace: to-be-override
             tee -a /dev/stderr)
 
     [ "${actual}" == "localhost/${chart}-ncsa:ncsa-latest" ]
-}
-
-@test "${kind}/varnishncsa/startupProbe: not configured by default" {
-    cd "$(chart_dir)"
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) | tee -a /dev/stderr |
-        yq -r -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-ncsa") |
-            .startupProbe' | tee -a /dev/stderr)
-
-    [ "${actual}" == 'null' ]
-}
-
-@test "${kind}/varnishncsa/startupProbe: can be enabled" {
-    cd "$(chart_dir)"
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --set 'server.workDir=-' \
-        --set 'server.varnishncsa.startupProbe.initialDelaySeconds=10' \
-        --set 'server.varnishncsa.startupProbe.periodSeconds=20' \
-        --set 'server.varnishncsa.startupProbe.timeoutSeconds=2' \
-        --set 'server.varnishncsa.startupProbe.successThreshold=2' \
-        --set 'server.varnishncsa.startupProbe.failureThreshold=6' \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) | tee -a /dev/stderr |
-        yq -r -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-ncsa") |
-            .startupProbe' | tee -a /dev/stderr)
-
-    [ "${actual}" == '{"exec":{"command":["/bin/sh","-c","/usr/bin/varnishncsa -d -t3 -n \"$VARNISH_WORKDIR\""]},"failureThreshold":6,"initialDelaySeconds":10,"periodSeconds":20,"successThreshold":2,"timeoutSeconds":2}' ]
 }
 
 @test "${kind}/varnishncsa/resources: can be configured" {

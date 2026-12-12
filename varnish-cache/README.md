@@ -1325,12 +1325,6 @@ Sets the extra arguments to varnishncsa.
 
 Sets additional environment variables for the varnishncsa container. Can be set as an object, an array of objects, or a template string.
 
-**server.varnishncsa.startupProbe**
-
-- Type: object
-
-An object that conforms to the Kubernetes [startupProbe][k8s-pod-v1-containers] definition of a Container.
-
 **server.varnishncsa.resources**
 
 - Type: object
