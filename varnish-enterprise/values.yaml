@@ -1294,48 +1294,6 @@ server:
     #       value: {{ .Release.Namespace }}
     extraEnvs: {}
 
-    # An object that conforms to the Kubernetes [startupProbe](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#containers) definition
-    # of a Container. The probe is disabled when empty. The probe command is set by the chart.
-    # Example:
-    #   startupProbe:
-    #     periodSeconds: 5
-    #     failureThreshold: 10
-    startupProbe: {}
-
-    # Configures a probe for checking if a Pod is ready to receive a connection.
-    readinessProbe:
-      # Sets the initial delays in seconds until the first probe is performed.
-      initialDelaySeconds: 5
-
-      # Sets the interval in seconds between each probes.
-      periodSeconds: 10
-
-      # Sets the timeout in seconds probe is considered timed out.
-      timeoutSeconds: 1
-
-      # Sets the consecutive successes until a probe is considered a success.
-      successThreshold: 1
-
-      # Sets the consecutive failures until a probe is considered a failure.
-      failureThreshold: 3
-
-    # Configures a probe for checking if a Pod can continue to receive a connection.
-    livenessProbe:
-      # Sets the initial delays in seconds until the first probe is performed.
-      initialDelaySeconds: 30
-
-      # Sets the interval in seconds between each probes.
-      periodSeconds: 10
-
-      # Sets the timeout in seconds probe is considered timed out.
-      timeoutSeconds: 5
-
-      # Sets the consecutive successes until a probe is considered a success.
-      successThreshold: 1
-
-      # Sets the consecutive failures until a probe is considered a failure.
-      failureThreshold: 3
-
     # An object that conforms to the Kubernetes [resources](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#containers)
     # definition of a Container. This configuration can be used to limit resources consumed
     # by the varnishncsa container.

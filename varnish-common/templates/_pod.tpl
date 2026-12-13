@@ -737,33 +737,6 @@ Declares the Varnish NCSA container
   {{- if .Values.server.varnishncsa.extraEnvs }}
     {{- include "varnish-common.toEnv" (merge (dict "envs" .Values.server.varnishncsa.extraEnvs) .) | trim | nindent 4 }}
   {{- end }}
-  {{- if and .Values.server.varnishncsa.startupProbe (not (empty .Values.server.varnishncsa.startupProbe)) }}
-  startupProbe:
-    exec:
-      command:
-        - /bin/sh
-        - -c
-        - "/usr/bin/varnishncsa -d -t3{{ if not (eq (include "varnish-common.workDir" .) "") }} -n \"$VARNISH_WORKDIR\"{{ end }}"
-    {{- toYaml .Values.server.varnishncsa.startupProbe | nindent 4 }}
-  {{- end }}
-  {{- if and .Values.server.varnishncsa.readinessProbe (not (empty .Values.server.varnishncsa.readinessProbe)) }}
-  readinessProbe:
-    exec:
-      command:
-        - /bin/sh
-        - -c
-        - "/usr/bin/varnishncsa -d -t3{{ if not (eq (include "varnish-common.workDir" .) "") }} -n \"$VARNISH_WORKDIR\"{{ end }}"
-    {{- toYaml .Values.server.varnishncsa.readinessProbe | nindent 4 }}
-  {{- end }}
-  {{- if and .Values.server.varnishncsa.livenessProbe (not (empty .Values.server.varnishncsa.livenessProbe)) }}
-  livenessProbe:
-    exec:
-      command:
-        - /bin/sh
-        - -c
-        - "/usr/bin/varnishncsa -d -t3{{ if not (eq (include "varnish-common.workDir" .) "") }} -n \"$VARNISH_WORKDIR\"{{ end }}"
-    {{- toYaml .Values.server.varnishncsa.livenessProbe | nindent 4 }}
-  {{- end }}
   volumeMounts:
     - name: {{ .Release.Name }}-varnish-vsm
       mountPath: /var/lib/varnish
