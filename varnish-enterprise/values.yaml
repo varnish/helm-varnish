@@ -1724,7 +1724,9 @@ cluster:
 
   # Configures the [token](https://docs.varnish-software.com/varnish-enterprise/features/cluster/#token)
   # used by nodes to authorize peer-to-peer communication.
-  # If empty, a `$VARNISH_SERVICE-cluster-secret` secret is automatically created.
+  # If empty, a `$VARNISH_SERVICE-cluster-secret` secret is automatically created, and its token is kept
+  # across upgrades. Tools that render the chart without access to the cluster (`helm template`, Argo CD)
+  # cannot read the existing secret and generate a new token on every render: set `secretName` there.
   # Availability: 1.6.5
   secretName: ""
 
