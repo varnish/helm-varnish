@@ -1,0 +1,4 @@
+{{- $validKinds := list "Deployment" "StatefulSet" "DaemonSet" }}
+{{- if not (has .Values.server.kind $validKinds) }}
+{{- fail (printf "'server.kind' must be one of %s, got '%v'" (join ", " $validKinds) .Values.server.kind) }}
+{{- end }}
