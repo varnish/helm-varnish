@@ -1160,7 +1160,7 @@ Multiple methods are provided here:
 - `sleep` will simply sleep in the `preStop` for `server.delayedShutdown.sleep.seconds` seconds. This is the simplest way to delay the shutdown of Varnish Cache when the time taken for the load balancer component to stop forwarding traffic to Varnish Cache is largely fixed.
 - `mempool` polls varnishstat for `MEMPOOL.sess` to go down to zero. This allows for the quickest shutdown but requires tuning `server.delayedShutdown.mempool.pollSeconds` to traffic patterns (as `MEMPOOL.sess` may become 0 momentary).
 
-When `server.delayedShutdown.method` is set to a value other than "none", `server.terminationGracePeriodSeconds` **must** also be set.
+When `server.terminationGracePeriodSeconds` is left at 0, it is derived from the method: the configured delay plus 60 seconds for `sleep`. The `mempool` method has no fixed duration, so `server.terminationGracePeriodSeconds` **must** be set with it, to the longest time a drain is allowed to take.
 
 **server.delayedShutdown.sleep.seconds**
 
@@ -1195,6 +1195,8 @@ Sets the number of seconds to wait after `MEMPOOL.sess` turned zero. Only applic
 Sets the termination grace period seconds for Varnish Cache to shut down until Kubernetes sends the process a SIGKILL. When `server.delayedShutdown` is used, this value should be set to the **maximum** time it took for Varnish Cache to fully shutdown.
 
 The value to set here depends on the cluster setup. For example, an AWS Load Balancer may still forward requests to Varnish for `deregistration_delay.timeout_seconds` which is set to 300 seconds by default. If `server.delayedShutdown` took 30 seconds, then `server.terminationGracePeriodSeconds` should be set to _at least_ 330 seconds in order to have a zero-downtime during a rolling update or scaling down.
+
+When set to 0 (the default), the value is derived from `server.delayedShutdown` (see `server.delayedShutdown.method`), or left to the Kubernetes default of 30 seconds when no delayed shutdown is configured.
 
 **server.autoscaling**
 

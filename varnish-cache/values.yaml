@@ -534,6 +534,10 @@ server:
   # default. If `server.delayedShutdown` took 30 seconds, then `server.terminationGracePeriodSeconds`
   # should be set to at least 330 seconds in order to have a zero-downtime during a rolling update or
   # scaling down.
+  #
+  # When set to 0 (the default), the value is derived from `server.delayedShutdown` (see
+  # `server.delayedShutdown.method`), or left to the Kubernetes default of 30 seconds when no delayed
+  # shutdown is configured.
   terminationGracePeriodSeconds: 0
 
   # Delays stopping of the Varnish Cache container by the given seconds.
@@ -551,7 +555,7 @@ server:
     # - `sleep` will simply sleep in the preStop for `server.delayedShutdown.sleep.seconds` seconds. This is the simplest way to delay the shutdown of Varnish Cache when the time taken for the load balancer component to stop forwarding traffic to Varnish Cache is largely static.
     # - `mempool` polls varnishstat for `MEMPOOL.sess` to go down to zero. This allows for the quickest shutdown but requires tuning `server.delayedShutdown.mempool.pollSeconds` to the traffic patterns, as `MEMPOOL.sess` may become 0 momentary resulting in an early shutdown.
     #
-    # When `server.delayedShutdown.method` is set to a value other than "none", `server.terminationGracePeriodSeconds` must also be set.
+    # When `server.terminationGracePeriodSeconds` is left at 0, it is derived from the method: the configured delay plus 60 seconds for `sleep`. The `mempool` method has no fixed duration, so `server.terminationGracePeriodSeconds` must be set with it, to the longest time a drain is allowed to take.
     method: "none"
 
     # Configures "sleep" delayed shutdown method.
