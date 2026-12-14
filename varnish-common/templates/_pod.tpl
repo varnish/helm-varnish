@@ -131,15 +131,29 @@ topologySpreadConstraints:
 {{- end }}
 
 {{/*
-Sets up terminationGracePeriodSeconds based on whether there's an explicit
-terminationGracePeriodSeconds, or 60 seconds after delayedHaltSeconds if
-present.
+Sets up terminationGracePeriodSeconds. An explicit
+server.terminationGracePeriodSeconds wins. Otherwise it is the configured
+shutdown delay (delayedHaltSeconds or delayedShutdown.sleep in preStop, plus
+delayedShutdown.shutdownDelay in-engine) and a 60 second margin. The mempool
+method has no upper bound to derive from, so it requires an explicit value.
 */}}
 {{- define "varnish-common.terminationGracePeriodSeconds" -}}
+{{- $method := .Values.server.delayedShutdown.method }}
+{{- $delay := 0 }}
+{{- if not (empty .Values.server.delayedHaltSeconds) }}
+  {{- $delay = int .Values.server.delayedHaltSeconds }}
+{{- else if eq $method "sleep" }}
+  {{- $delay = int .Values.server.delayedShutdown.sleep.seconds }}
+{{- end }}
+{{- if eq $method "shutdown_delay" }}
+  {{- $delay = add $delay (int .Values.server.delayedShutdown.shutdownDelay.seconds) }}
+{{- end }}
 {{- if not (empty .Values.server.terminationGracePeriodSeconds) }}
 terminationGracePeriodSeconds: {{ .Values.server.terminationGracePeriodSeconds }}
-{{- else if not (empty .Values.server.delayedHaltSeconds) }}
-terminationGracePeriodSeconds: {{ add .Values.server.delayedHaltSeconds 60 }}
+{{- else if and (eq $method "mempool") (empty .Values.server.delayedHaltSeconds) }}
+  {{- fail "'server.terminationGracePeriodSeconds' must be set when 'server.delayedShutdown.method' is 'mempool'" }}
+{{- else if gt (int $delay) 0 }}
+terminationGracePeriodSeconds: {{ add $delay 60 }}
 {{- end }}
 {{- end }}
 
