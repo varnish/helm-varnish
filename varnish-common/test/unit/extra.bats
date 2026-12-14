@@ -51,7 +51,7 @@ EOF
         . || render_failed) |
         tee -a /dev/stderr)
 
-    local actual=$(echo "$object" | yq -o=json -I=0 | wc -l | xargs | tee -a /dev/stderr)
+    local actual=$(echo "$object" | yq -o=json -I=0 | wc -l | tr -d ' ' | tee -a /dev/stderr)
     [ "${actual}" == "2" ]
 
     local actual=$(echo "$object" | yq -r -o=json -I=0 'select(.metadata.name == "release-name-clusterrole")' | tee -a /dev/stderr)
@@ -100,7 +100,7 @@ EOF
         . || render_failed) |
         tee -a /dev/stderr)
 
-    local actual=$(echo "$object" | yq -o=json -I=0 | wc -l | xargs | tee -a /dev/stderr)
+    local actual=$(echo "$object" | yq -o=json -I=0 | wc -l | tr -d ' ' | tee -a /dev/stderr)
     [ "${actual}" == "2" ]
 
     local actual=$(echo "$object" | yq -r -o=json -I=0 'select(.metadata.name == "varnish-enterprise-clusterrole")' | tee -a /dev/stderr)
