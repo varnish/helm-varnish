@@ -21,6 +21,12 @@ cleanup() {
   helm uninstall "$RELEASE" --namespace "$NAMESPACE" >/dev/null 2>&1 || true
   kubectl delete namespace "$NAMESPACE" --ignore-not-found >/dev/null 2>&1 || true
 }
+
+# The namespace is deleted on exit, so never start from one that is not ours.
+if kubectl get namespace "$NAMESPACE" >/dev/null 2>&1; then
+  echo "namespace $NAMESPACE already exists in context $(kubectl config current-context), refusing to run" >&2
+  exit 1
+fi
 trap cleanup EXIT
 
 deploy() {
