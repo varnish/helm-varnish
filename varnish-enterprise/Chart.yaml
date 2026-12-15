@@ -3,8 +3,8 @@ apiVersion: v2
 name: varnish-enterprise
 description: Varnish Enterprise Helm chart
 type: application
-version: 1.11.0
-appVersion: 6.0.18r9
+version: 1.11.1
+appVersion: 6.0.18r10
 maintainers:
   - email: containers@varnish-software.com
     name: Varnish Software
