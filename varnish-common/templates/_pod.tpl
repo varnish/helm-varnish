@@ -788,6 +788,9 @@ Declares the Varnish Controller Agent container
 {{- if eq (include "varnish-common.workDir" .) "" }}
   {{- fail "'server.workDir' cannot be empty when 'server.agent.enabled' is set" }}
 {{- end }}
+{{- if not (include "varnish-common.isSet" .Values.server.admin.port) }}
+  {{- fail "'server.admin.port' must be set when 'server.agent.enabled' is set" }}
+{{- end }}
 - name: {{ .Chart.Name }}-agent
   {{- include "varnish-common.securityContext" (merge (dict "section" "server.agent") .) | nindent 2 }}
   {{- include "varnish-common.image" (merge (dict "image" .Values.server.agent.image) .) | nindent 2 }}

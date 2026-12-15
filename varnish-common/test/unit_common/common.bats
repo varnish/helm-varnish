@@ -1032,6 +1032,56 @@ release-namespace: {{ .Release.Namespace }}
     [[ "$output" == *"'server.workDir' cannot be empty when 'server.agent.enabled' is set"* ]]
 }
 
+@test "${kind}/agent: fails with null admin port" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    run helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.agent.enabled=true' \
+        --set 'server.admin.port=null' \
+        --namespace default \
+        --show-only ${template} \
+        .
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"'server.admin.port' must be set when 'server.agent.enabled' is set"* ]]
+}
+
+@test "${kind}/agent: fails with empty admin port" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    run helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.agent.enabled=true' \
+        --set 'server.admin.port=' \
+        --namespace default \
+        --show-only ${template} \
+        .
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"'server.admin.port' must be set when 'server.agent.enabled' is set"* ]]
+}
+
+@test "${kind}/agent: null admin port is allowed when agent is disabled" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.agent.enabled=false' \
+        --set 'server.admin.port=null' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local actual=$(echo "$object" |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-agent") | .name' |
+            tee -a /dev/stderr)
+    [ "${actual}" == "" ]
+}
+
 @test "${kind}/extraListens: not configured by default" {
     cd "$(chart_dir)"
 
