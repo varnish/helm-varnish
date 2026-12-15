@@ -50,9 +50,12 @@ jobs:
         # Checked here rather than in build_and_push, so that a chart pushed
         # by one matrix job is not seen as already existing by the other.
         if: ${{ github.event.inputs.publish != '' }}
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          CHARTS: ${{ steps.publish.outputs.charts }}
         run: |
-          echo ${{ secrets.DOCKERHUB_TOKEN }} | helm registry login -u "varnish" --password-stdin registry-1.docker.io
-          for chart in $(echo '${{ steps.publish.outputs.charts }}' | jq -r '.[]'); do
+          printf '%s' "$DOCKERHUB_TOKEN" | helm registry login -u "varnish" --password-stdin registry-1.docker.io
+          for chart in $(jq -r '.[]' <<< "$CHARTS"); do
             VERSION=$(yq -r '.version' "$chart/Chart.yaml")
             if helm pull "oci://registry-1.docker.io/varnish/$chart" --version "$VERSION" --destination /tmp 2>/dev/null; then
               echo "Error: $chart version $VERSION already exists in the registry"
@@ -72,6 +75,8 @@ jobs:
           - varnish-controller-router
           - varnish-broadcaster
     runs-on: ubuntu-latest
+    env:
+      CHART: ${{ matrix.chart }}
     steps:
       - uses: actions/checkout@v5
       - name: "Install system dependencies"
@@ -82,10 +87,17 @@ jobs:
 
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends bats parallel
+
+          KUBECONFORM_VERSION=v0.8.0
+          KUBECONFORM_SHA256=9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
+          curl -fsSL "https://github.com/yannh/kubeconform/releases/download/$KUBECONFORM_VERSION/kubeconform-linux-amd64.tar.gz" -o /tmp/kubeconform.tar.gz
+          echo "$KUBECONFORM_SHA256  /tmp/kubeconform.tar.gz" | sha256sum --check --strict -
+          tar -xzf /tmp/kubeconform.tar.gz -C /tmp kubeconform
+          sudo install -m 0755 /tmp/kubeconform /usr/local/bin/kubeconform
       - name: "Add Helm dependencies"
         # See also: https://circleci.com/docs/env-vars/#alpine-linux
         run: |
-            cd ${{ matrix.chart }}
+            cd "$CHART"
             # Helm is painful https://github.com/helm/helm/issues/8036
             i=0
             yq -r '.dependencies[]?.repository' < Chart.yaml | while read -r p; do
@@ -93,18 +105,31 @@ jobs:
               helm repo add dep$i "$p"
             done
             helm dependency build
+      - name: "Lint"
+        run: |
+          helm lint "$CHART"
+          if [ -d "$CHART/test/golden/values" ]; then
+            for values in "$CHART"/test/golden/values/*.yaml; do
+              helm lint "$CHART" --values "$values"
+            done
+          fi
       - name: "Unit tests"
         run: |
-          if [ -x ${{ matrix.chart }}/test/unit/run.sh ]; then
-            ${{ matrix.chart }}/test/unit/run.sh -j 50
+          if [ -x "$CHART/test/unit/run.sh" ]; then
+            "$CHART/test/unit/run.sh" -j 50
           fi
-          if [ -x ${{ matrix.chart }}/test/unit_common/run.sh ]; then
-            ${{ matrix.chart }}/test/unit_common/run.sh -j 50
+          if [ -x "$CHART/test/unit_common/run.sh" ]; then
+            "$CHART/test/unit_common/run.sh" -j 50
           fi
       - name: "Golden tests"
         run: |
-          if [ -x ${{ matrix.chart }}/test/golden/run.sh ]; then
-            ${{ matrix.chart }}/test/golden/run.sh
+          if [ -x "$CHART/test/golden/run.sh" ]; then
+            "$CHART/test/golden/run.sh"
+          fi
+      - name: "Manifest validation"
+        run: |
+          if [ -x "$CHART/test/kubeconform/run.sh" ]; then
+            "$CHART/test/kubeconform/run.sh"
           fi
       - name: "Create kind cluster"
         if: ${{ hashFiles(format('{0}/test/e2e/*.sh', matrix.chart)) != '' }}
@@ -112,25 +137,29 @@ jobs:
       - name: "End-to-end tests"
         if: ${{ hashFiles(format('{0}/test/e2e/*.sh', matrix.chart)) != '' }}
         run: |
-          for t in ${{ matrix.chart }}/test/e2e/*.sh; do "$t"; done
+          for t in "$CHART"/test/e2e/*.sh; do "$t"; done
       - name: Create package
         run: |
-          helm package "${{ matrix.chart }}"
+          helm package "$CHART"
           # Templates shared through varnish-common/ are symlinks in the repo,
           # make sure they were packaged as regular files.
-          if tar tvzf "${{ matrix.chart }}"-*.tgz | grep '^l'; then
-            echo "Error: ${{ matrix.chart }} package contains symbolic links"
+          if tar tvzf "$CHART"-*.tgz | grep '^l'; then
+            echo "Error: $CHART package contains symbolic links"
             exit 1
           fi
           mkdir -p /tmp/artifacts
-          cp "${{ matrix.chart }}"-*.tgz /tmp/artifacts
+          cp "$CHART"-*.tgz /tmp/artifacts
       - name: "Push chart"
         if: ${{ contains(fromJSON(needs.check_versions.outputs.publish), matrix.chart) }}
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: |
-          echo ${{ secrets.DOCKERHUB_TOKEN }} | helm registry login -u "varnish" --password-stdin registry-1.docker.io
-          helm push "${{ matrix.chart }}"-*.tgz "oci://registry-1.docker.io/varnish"
+          printf '%s' "$DOCKERHUB_TOKEN" | helm registry login -u "varnish" --password-stdin registry-1.docker.io
+          helm push "$CHART"-*.tgz "oci://registry-1.docker.io/varnish"
       - name: Push to packagecloud
         if: ${{ contains(fromJSON(needs.check_versions.outputs.publish), matrix.chart) }}
+        env:
+          PACKAGECLOUD_TOKEN: ${{ secrets.PACKAGECLOUD_TOKEN }}
         run: |
           sudo gem install package_cloud
-          PACKAGECLOUD_TOKEN=${{ secrets.PACKAGECLOUD_TOKEN }} package_cloud push  varnishplus/helm-staging/helm/v1 "${{ matrix.chart }}"-*.tgz
+          package_cloud push varnishplus/helm-staging/helm/v1 "$CHART"-*.tgz
