@@ -22,16 +22,14 @@ cleanup() {
   kubectl delete namespace "$NAMESPACE" --ignore-not-found >/dev/null 2>&1 || true
 }
 
-# The namespace is deleted on exit, so never start from one that is not ours.
-if kubectl get namespace "$NAMESPACE" >/dev/null 2>&1; then
-  echo "namespace $NAMESPACE already exists in context $(kubectl config current-context), refusing to run" >&2
-  exit 1
-fi
+# The namespace is deleted on exit, so only work in one created here: this
+# fails if it already exists, or if the cluster cannot be reached.
+kubectl create namespace "$NAMESPACE" >/dev/null
 trap cleanup EXIT
 
 deploy() {
   helm upgrade --install "$RELEASE" "$CHART_DIR" \
-    --namespace "$NAMESPACE" --create-namespace \
+    --namespace "$NAMESPACE" \
     --set cluster.enabled=true "$@" >/dev/null 2> >(grep -v 'symbolic link' >&2)
 }
 
