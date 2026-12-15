@@ -49,12 +49,16 @@ spec:
   {{- $agentPersistenceEnabled := (and (include "varnish-common.isEnterprise" .) .Values.server.agent.persistence.enabled (eq .Values.server.agent.persistence.enableWithVolumeName "")) }}
   {{- $extraVolumeClaimsEnabled := (not (empty .Values.server.extraVolumeClaimTemplates)) }}
   {{- if or $msePersistenceEnabled $mse4PersistenceEnabled $agentPersistenceEnabled $extraVolumeClaimsEnabled }}
+  {{- /*
+  Kubernetes does not allow updating volumeClaimTemplates: nothing that changes
+  with the chart version or appVersion may be rendered here.
+  */}}
   volumeClaimTemplates:
   {{- if $agentPersistenceEnabled }}
     - metadata:
         name: {{ .Release.Name }}-varnish-controller
         labels:
-          {{- include "varnish-common.labels" . | nindent 10 }}
+          {{- include "varnish-common.selectorLabels" . | nindent 10 }}
           {{- include "varnish-common.agentPvcLabels" . | indent 10 }}
         {{- include "varnish-common.agentAnnotations" . | indent 8 }}
       spec:
@@ -75,7 +79,7 @@ spec:
     - metadata:
         name: {{ .Release.Name }}-mse
         labels:
-          {{- include "varnish-common.labels" . | nindent 10 }}
+          {{- include "varnish-common.selectorLabels" . | nindent 10 }}
           {{- include "varnish-common.msePvcLabels" . | indent 10 }}
         {{- include "varnish-common.mseAnnotations" . | indent 8 }}
       spec:
@@ -96,7 +100,7 @@ spec:
     - metadata:
         name: {{ .Release.Name }}-mse4
         labels:
-          {{- include "varnish-common.labels" . | nindent 10 }}
+          {{- include "varnish-common.selectorLabels" . | nindent 10 }}
           {{- include "varnish-common.mse4PvcLabels" . | indent 10 }}
         {{- include "varnish-common.mse4Annotations" . | indent 8 }}
       spec:
