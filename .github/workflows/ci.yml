@@ -82,6 +82,13 @@ jobs:
 
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends bats parallel
+
+          KUBECONFORM_VERSION=v0.8.0
+          KUBECONFORM_SHA256=9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
+          curl -fsSL "https://github.com/yannh/kubeconform/releases/download/$KUBECONFORM_VERSION/kubeconform-linux-amd64.tar.gz" -o /tmp/kubeconform.tar.gz
+          echo "$KUBECONFORM_SHA256  /tmp/kubeconform.tar.gz" | sha256sum --check --strict -
+          tar -xzf /tmp/kubeconform.tar.gz -C /tmp kubeconform
+          sudo install -m 0755 /tmp/kubeconform /usr/local/bin/kubeconform
       - name: "Add Helm dependencies"
         # See also: https://circleci.com/docs/env-vars/#alpine-linux
         run: |
@@ -105,6 +112,11 @@ jobs:
         run: |
           if [ -x ${{ matrix.chart }}/test/golden/run.sh ]; then
             ${{ matrix.chart }}/test/golden/run.sh
+          fi
+      - name: "Manifest validation"
+        run: |
+          if [ -x ${{ matrix.chart }}/test/kubeconform/run.sh ]; then
+            ${{ matrix.chart }}/test/kubeconform/run.sh
           fi
       - name: "Create kind cluster"
         if: ${{ hashFiles(format('{0}/test/e2e/*.sh', matrix.chart)) != '' }}
