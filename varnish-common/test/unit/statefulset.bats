@@ -665,3 +665,96 @@ release-name: {{ .Release.Name }}
             tee -a /dev/stderr)
     [ "${actual}" = "release-name-varnish-controller" ]
 }
+
+# Kubernetes does not allow updating volumeClaimTemplates, so their labels must
+# not change with the chart version or appVersion.
+claim_labels() {
+    local claim=$1
+    shift
+    (helm template \
+        --set 'server.kind=StatefulSet' \
+        "$@" \
+        --namespace default \
+        --show-only templates/statefulset.yaml \
+        . || render_failed) |
+        tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.volumeClaimTemplates[]? | select(.metadata.name == "'"${claim}"'") |
+            .metadata.labels' |
+        tee -a /dev/stderr
+}
+
+@test "StatefulSet/mse/persistence: claim labels do not carry versions" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    local actual=$(claim_labels release-name-mse \
+        --set 'server.mse.persistence.enabled=true')
+    [ "${actual}" = '{"app.kubernetes.io/name":"'"${chart}"'","app.kubernetes.io/instance":"release-name"}' ]
+}
+
+@test "StatefulSet/mse4/persistence: claim labels do not carry versions" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    local actual=$(claim_labels release-name-mse4 \
+        --set 'server.mse4.enabled=true' \
+        --set 'server.mse4.persistence.enabled=true')
+    [ "${actual}" = '{"app.kubernetes.io/name":"'"${chart}"'","app.kubernetes.io/instance":"release-name"}' ]
+}
+
+@test "StatefulSet/agent/persistence: claim labels do not carry versions" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    local actual=$(claim_labels release-name-varnish-controller \
+        --set 'server.agent.enabled=true' \
+        --set 'server.secret=hello-varnish' \
+        --set 'server.agent.persistence.enabled=true' \
+        --set 'server.agent.persistence.storageSize=1G')
+    [ "${actual}" = '{"app.kubernetes.io/name":"'"${chart}"'","app.kubernetes.io/instance":"release-name"}' ]
+}
+
+@test "StatefulSet/mse/persistence: claim labels keep user labels" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    local actual=$(claim_labels release-name-mse \
+        --set 'server.mse.persistence.enabled=true' \
+        --set 'server.mse.persistence.labels.tier=cache')
+    [ "${actual}" = '{"app.kubernetes.io/name":"'"${chart}"'","app.kubernetes.io/instance":"release-name","tier":"cache"}' ]
+}
+
+@test "StatefulSet/mse/persistence: claim labels keep user labels as templated string" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    local actual=$(claim_labels release-name-mse \
+        --set 'server.mse.persistence.enabled=true' \
+        --set-string 'server.mse.persistence.labels=tier: {{ .Release.Name }}')
+    [ "${actual}" = '{"app.kubernetes.io/name":"'"${chart}"'","app.kubernetes.io/instance":"release-name","tier":"release-name"}' ]
+}
+
+@test "StatefulSet/mse4/persistence: claim labels keep user labels" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    local actual=$(claim_labels release-name-mse4 \
+        --set 'server.mse4.enabled=true' \
+        --set 'server.mse4.persistence.enabled=true' \
+        --set 'server.mse4.persistence.labels.tier=cache')
+    [ "${actual}" = '{"app.kubernetes.io/name":"'"${chart}"'","app.kubernetes.io/instance":"release-name","tier":"cache"}' ]
+}
+
+@test "StatefulSet/agent/persistence: claim labels keep user labels" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    local actual=$(claim_labels release-name-varnish-controller \
+        --set 'server.agent.enabled=true' \
+        --set 'server.secret=hello-varnish' \
+        --set 'server.agent.persistence.enabled=true' \
+        --set 'server.agent.persistence.storageSize=1G' \
+        --set 'server.agent.persistence.labels.tier=cache')
+    [ "${actual}" = '{"app.kubernetes.io/name":"'"${chart}"'","app.kubernetes.io/instance":"release-name","tier":"cache"}' ]
+}

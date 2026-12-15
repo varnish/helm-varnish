@@ -474,11 +474,8 @@ spec:
     - metadata:
         name: golden-varnish-controller
         labels:
-          helm.sh/chart: varnish-enterprise-CHART_VERSION
           app.kubernetes.io/name: varnish-enterprise
           app.kubernetes.io/instance: golden
-          app.kubernetes.io/version: "APP_VERSION"
-          app.kubernetes.io/managed-by: Helm
       spec:
         accessModes:
           - ReadWriteOnce
@@ -488,11 +485,8 @@ spec:
     - metadata:
         name: golden-mse
         labels:
-          helm.sh/chart: varnish-enterprise-CHART_VERSION
           app.kubernetes.io/name: varnish-enterprise
           app.kubernetes.io/instance: golden
-          app.kubernetes.io/version: "APP_VERSION"
-          app.kubernetes.io/managed-by: Helm
       spec:
         accessModes:
           - ReadWriteOnce
