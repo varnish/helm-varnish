@@ -133,6 +133,17 @@ load _helpers
     [ "${actual}" != 'null' ]
 }
 
+@test "Cluster: generated token is 20 alphanumeric characters" {
+    cd "$(chart_dir)"
+    local actual=$((helm template \
+        --set 'cluster.enabled=true' \
+        --namespace default \
+        --show-only templates/secret.yaml \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r '.data.token | @base64d' | tee -a /dev/stderr)
+    [[ "${actual}" =~ ^[a-zA-Z0-9]{20}$ ]]
+}
+
 @test "Cluster: check port if using non-default" {
     cd "$(chart_dir)"
     local actual=$((helm template \
