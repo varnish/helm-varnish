@@ -4199,7 +4199,6 @@ env: {
     local object=$((helm template \
         --set "server.kind=${kind}" \
         --set "server.agent.enabled=true" \
-        --set "server.secret=foobar" \
         --namespace default \
         --show-only ${template} \
         . || render_failed) |
@@ -4244,7 +4243,6 @@ env: {
         --set "server.kind=${kind}" \
         --set "server.agent.enabled=true" \
         --set "server.initAgent.enabled=false" \
-        --set "server.secret=foobar" \
         --namespace default \
         --show-only ${template} \
         . || render_failed) |
@@ -4291,7 +4289,6 @@ env: {
         --set "server.agent.enabled=true" \
         --set "server.initAgent.enabled=false" \
         --set "server.agent.useReleaseName=true" \
-        --set "server.secret=foobar" \
         --namespace default \
         --show-only ${template} \
         . || render_failed) |
@@ -4335,7 +4332,6 @@ env: {
     local object=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
-        --set "server.secret=hello-varnish" \
         --set 'server.http.enabled=true' \
         --set 'server.http.port=8090' \
         --namespace default \
@@ -4366,7 +4362,6 @@ env: {
     local actual=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
-        --set "server.secret=hello-varnish" \
         --set 'server.http.enabled=false' \
         --set 'server.service.http.enabled=false' \
         --set 'server.livenessProbe=' \
@@ -4384,7 +4379,6 @@ env: {
 
     local object=$((helm template \
         --set "server.kind=${kind}" \
-        --set 'server.secret=hello-varnish' \
         --set 'server.agent.enabled=true' \
         --set 'server.admin.address=0.0.0.0' \
         --set 'server.admin.port=9999' \
@@ -4453,7 +4447,6 @@ env: {
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
         --set "server.agent.privateToken=private-token" \
-        --set 'server.secret=hello-varnish' \
         --namespace default \
         --show-only ${template} \
         . || render_failed) | tee -a /dev/stderr)
@@ -4473,7 +4466,6 @@ env: {
     local actual=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --set 'global.securityContext.hello=world' \
         --set 'server.securityContext.ignore-this=yes' \
         --set 'server.agent.securityContext.runAsUser=1001' \
@@ -4502,7 +4494,6 @@ release-namespace: {{ .Release.Namespace }}
     local actual=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --set "global.securityContext=${securityContext}" \
         --set 'server.securityContext.ignore-this=yes' \
         --set 'server.agent.securityContext.runAsUser=1001' \
@@ -4529,7 +4520,6 @@ release-namespace: {{ .Release.Namespace }}
     local actual=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --set 'global.securityContext.hello=world' \
         --set 'server.securityContext.ignore-this=yes' \
         --set "server.agent.securityContext=${securityContext}" \
@@ -4557,7 +4547,6 @@ release-namespace: to-be-override
     local actual=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --set "global.securityContext=${securityContext}" \
         --set 'server.securityContext.ignore-this=yes' \
         --set 'server.agent.securityContext=release-namespace: {{ .Release.Namespace }}' \
@@ -4580,7 +4569,6 @@ release-namespace: to-be-override
     local object=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --namespace default \
         --show-only ${template} \
         . || render_failed) | tee -a /dev/stderr)
@@ -4621,7 +4609,6 @@ release-namespace: to-be-override
     local object=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --set 'global.natsServer.internal.namespace=varnish-controller' \
         --set 'global.natsServer.internal.releaseName=test' \
         --set 'global.natsServer.internal.clusterDomain=remote.local' \
@@ -4665,7 +4652,6 @@ release-namespace: to-be-override
     local object=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --set 'global.natsServer.internal.namespace=varnish-controller' \
         --set 'global.natsServer.internal.releaseName=test' \
         --set 'global.natsServer.internal.clusterDomain=remote.local' \
@@ -4711,7 +4697,6 @@ release-namespace: to-be-override
     local object=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --set 'global.natsServer.externalAddress=nats.local:4222' \
         --set 'global.natsServer.internal.enabled=false' \
         --namespace default \
@@ -4754,7 +4739,6 @@ release-namespace: to-be-override
     local actual=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --set 'global.natsServer.externalAddress=' \
         --set 'global.natsServer.internal.enabled=false' \
         --namespace default \
@@ -4771,7 +4755,6 @@ release-namespace: to-be-override
     local object=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --set 'server.agent.logLevel=info' \
         --namespace default \
         --show-only ${template} \
@@ -4794,7 +4777,6 @@ release-namespace: to-be-override
     local object=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --set 'server.agent.extraEnvs.FOO=bar' \
         --set 'server.agent.extraEnvs.BAZ=bax' \
         --namespace default \
@@ -4829,7 +4811,6 @@ release-namespace: to-be-override
 
     local object=$((helm template \
         --set "server.kind=${kind}" \
-        --set 'server.secret=hello-varnish' \
         --set 'server.agent.enabled=true' \
         --set "server.agent.extraEnvs=${extraEnvs}" \
         --namespace default \
@@ -4858,7 +4839,6 @@ release-namespace: to-be-override
 
     local object=$((helm template \
         --set "server.kind=${kind}" \
-        --set 'server.secret=hello-varnish' \
         --set 'server.agent.enabled=true' \
         --set 'server.agent.extraEnvs[0].name=FOO' \
         --set 'server.agent.extraEnvs[0].value=bar' \
@@ -4890,7 +4870,6 @@ release-namespace: to-be-override
 
     local object=$((helm template \
         --set "server.kind=${kind}" \
-        --set 'server.secret=hello-varnish' \
         --set 'server.agent.enabled=true' \
         --set 'server.agent.extraEnvs[0].name=FROM_CONFIGMAP' \
         --set 'server.agent.extraEnvs[0].valueFrom.configMapKeyRef.name=my-configmap' \
@@ -4925,7 +4904,6 @@ release-namespace: to-be-override
     local object=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --namespace default \
         --show-only ${template} \
         . || render_failed) |
@@ -4946,7 +4924,6 @@ release-namespace: to-be-override
     local object=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --set 'server.agent.tags[0]=tokyodc' \
         --set 'server.agent.tags[1]=highmem' \
         --namespace default \
@@ -4969,7 +4946,6 @@ release-namespace: to-be-override
     local object=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --namespace default \
         --show-only ${template} \
         . || render_failed) |
@@ -4997,7 +4973,6 @@ release-namespace: to-be-override
     local object=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --set 'server.agent.location.latitude=37.354107' \
         --set 'server.agent.location.longitude=-121.955238' \
         --namespace default \
@@ -5027,7 +5002,6 @@ release-namespace: to-be-override
     local actual=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --set 'global.resources.limits.cpu=100m' \
         --set 'global.resources.requests.cpu=100m' \
         --set 'server.resources.ignore-this=yes' \
@@ -5059,7 +5033,6 @@ requests:
     local actual=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --set 'global.resources.limits.cpu=100m' \
         --set 'global.resources.requests.cpu=100m' \
         --set 'server.resources.ignore-this=yes' \
@@ -5088,7 +5061,6 @@ requests:
     local actual=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --set "global.resources=${resources}" \
         --set 'server.resources.ignore-this=yes' \
         --set 'server.agent.resources.limits.cpu=500m' \
@@ -5126,7 +5098,6 @@ requests:
     local actual=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --set "global.resources=${globalResources}" \
         --set 'server.resources.ignore-this=yes' \
         --set "server.agent.resources=${resources}" \
@@ -5147,7 +5118,6 @@ requests:
     local actual=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --namespace default \
         --show-only ${template} \
         . || render_failed) | tee -a /dev/stderr |
@@ -5165,7 +5135,6 @@ requests:
     local object=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --namespace default \
         --show-only ${template} \
         . || render_failed) |
@@ -5192,7 +5161,6 @@ requests:
     local object=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --namespace default \
         --show-only ${template} \
         . || render_failed) |
@@ -5224,7 +5192,6 @@ backend {{ .Release.Name }} {
     local object=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --set "server.vclConfig=${vclConfig}" \
         --namespace default \
         --show-only ${template} \
@@ -5257,7 +5224,6 @@ backend {{ .Release.Name }} {
     local object=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --set "server.vclConfig=" \
         --set 'server.vclConfigs.default\.vcl='"${vclConfig}" \
         --namespace default \
@@ -5299,7 +5265,6 @@ default {{ .Release.Name }} {
     local object=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --set "server.vclConfig=${vclConfig}" \
         --set 'server.vclConfigs.main\.vcl='"${extraVclConfig}" \
         --namespace default \
@@ -5346,7 +5311,6 @@ default {{ .Release.Name }} {
     local object=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --set "server.vclConfig=" \
         --set 'server.vclConfigs.default\.vcl='"${vclConfig}" \
         --set 'server.vclConfigs.main\.vcl='"${extraVclConfig}" \
@@ -5394,7 +5358,6 @@ default {{ .Release.Name }} {
     local object=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --set "server.vclConfig=" \
         --set 'server.vclConfigPath=/etc/varnish/varnish.vcl' \
         --set 'server.vclConfigs.varnish\.vcl='"${vclConfig}" \
@@ -5435,7 +5398,6 @@ backend default {
     local object=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --set "server.vclConfig=${vclConfig}" \
         --set "server.vclConfigPath=/etc/varnish/varnish.vcl" \
         --namespace default \
@@ -5461,7 +5423,6 @@ backend default {
     local object=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --namespace default \
         --show-only ${template} \
         . || render_failed) |
@@ -5489,7 +5450,6 @@ backend default {
     local object=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --set "server.agent.extraArgs[0]=-help" \
         --namespace default \
         --show-only ${template} \
@@ -5518,7 +5478,6 @@ backend default {
     local object=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --set 'server.agent.extraVolumeMounts[0].name=varnish-data' \
         --set 'server.agent.extraVolumeMounts[0].mountPath=/var/data' \
         --namespace default \
@@ -5546,7 +5505,6 @@ backend default {
     local object=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --set "server.agent.extraVolumeMounts=${extraVolumeMounts}" \
         --namespace default \
         --show-only ${template} \
@@ -5570,7 +5528,6 @@ backend default {
         --set "server.kind=${kind}" \
         --set "server.agent.enabled=true" \
         --set "server.agent.autoRemove.method=vcli" \
-        --set "server.secret=foobar" \
         --namespace default \
         --show-only ${template} \
         . || render_failed) |
@@ -5591,7 +5548,6 @@ backend default {
     local object=$((helm template \
         --set "server.kind=${kind}" \
         --set "server.agent.autoRemove.method=vcli" \
-        --set "server.secret=foobar" \
         --namespace default \
         --show-only ${template} \
         . || render_failed) |
@@ -5614,7 +5570,6 @@ backend default {
         --set "server.agent.autoRemove.method=vcli" \
         --set "server.agent.autoRemove.vcli.username=guest" \
         --set "server.agent.autoRemove.vcli.password=passw0rd" \
-        --set "server.secret=foobar" \
         --namespace default \
         --show-only ${template} \
         . || render_failed) |
@@ -5646,7 +5601,6 @@ backend default {
         --set "server.agent.autoRemove.method=vcli" \
         --set "server.agent.autoRemove.vcli.passwordFrom.name=my-secret" \
         --set "server.agent.autoRemove.vcli.passwordFrom.key=password-key" \
-        --set "server.secret=foobar" \
         --namespace default \
         --show-only ${template} \
         . || render_failed) |
@@ -5672,7 +5626,6 @@ backend default {
         --set "server.agent.enabled=true" \
         --set "server.agent.autoRemove.method=vcli" \
         --set "server.agent.autoRemove.vcli.insecure=true" \
-        --set "server.secret=foobar" \
         --namespace default \
         --show-only ${template} \
         . || render_failed) |
@@ -5697,7 +5650,6 @@ backend default {
         --set "server.kind=${kind}" \
         --set "server.agent.enabled=true" \
         --set "server.agent.autoRemove.method=vcli" \
-        --set "server.secret=foobar" \
         --namespace default \
         --show-only ${template} \
         . || render_failed) |
@@ -5723,7 +5675,6 @@ backend default {
         --set "server.agent.enabled=true" \
         --set "server.agent.autoRemove.method=vcli" \
         --set "server.agent.autoRemove.vcli.internal.namespace=other-namespace" \
-        --set "server.secret=foobar" \
         --namespace default \
         --show-only ${template} \
         . || render_failed) |
@@ -5749,7 +5700,6 @@ backend default {
         --set "server.agent.enabled=true" \
         --set "server.agent.autoRemove.method=vcli" \
         --set "server.agent.autoRemove.vcli.internal.releaseName=vc" \
-        --set "server.secret=foobar" \
         --namespace default \
         --show-only ${template} \
         . || render_failed) |
@@ -5775,7 +5725,6 @@ backend default {
         --set "server.agent.enabled=true" \
         --set "server.agent.autoRemove.method=vcli" \
         --set "server.agent.autoRemove.vcli.internal.port=8888" \
-        --set "server.secret=foobar" \
         --namespace default \
         --show-only ${template} \
         . || render_failed) |
@@ -5801,7 +5750,6 @@ backend default {
         --set "server.agent.enabled=true" \
         --set "server.agent.autoRemove.method=vcli" \
         --set "server.agent.autoRemove.vcli.internal.port=80" \
-        --set "server.secret=foobar" \
         --namespace default \
         --show-only ${template} \
         . || render_failed) |
@@ -5828,7 +5776,6 @@ backend default {
         --set "server.agent.autoRemove.method=vcli" \
         --set "server.agent.autoRemove.vcli.internal.https=true" \
         --set "server.agent.autoRemove.vcli.internal.port=443" \
-        --set "server.secret=foobar" \
         --namespace default \
         --show-only ${template} \
         . || render_failed) |
@@ -5855,7 +5802,6 @@ backend default {
         --set "server.agent.autoRemove.method=vcli" \
         --set "server.agent.autoRemove.vcli.internal.https=true" \
         --set "server.agent.autoRemove.vcli.internal.port=4444" \
-        --set "server.secret=foobar" \
         --namespace default \
         --show-only ${template} \
         . || render_failed) |
@@ -5882,7 +5828,6 @@ backend default {
         --set "server.agent.autoRemove.method=vcli" \
         --set "server.agent.autoRemove.vcli.externalAddress=https://varnish-controller.example.com" \
         --set "server.agent.autoRemove.vcli.internal.enabled=false" \
-        --set "server.secret=foobar" \
         --namespace default \
         --show-only ${template} \
         . || render_failed) |
@@ -5907,7 +5852,6 @@ backend default {
         --set "server.kind=${kind}" \
         --set "server.agent.enabled=true" \
         --set "server.agent.autoRemove.method=vcli" \
-        --set "server.secret=foobar" \
         --namespace default \
         --show-only ${template} \
         . || render_failed) |
@@ -5935,7 +5879,6 @@ backend default {
         --set "server.agent.autoRemove.method=vcli" \
         --set 'server.agent.autoRemove.vcli.extraEnvs.FOO=bar' \
         --set 'server.agent.autoRemove.vcli.extraEnvs.BAZ=bax' \
-        --set 'server.secret=hello-varnish' \
         --namespace default \
         --show-only ${template} \
         . || render_failed) |
@@ -5971,7 +5914,6 @@ backend default {
         --set 'server.agent.enabled=true' \
         --set "server.agent.autoRemove.method=vcli" \
         --set "server.agent.autoRemove.vcli.extraEnvs=${extraEnvs}" \
-        --set 'server.secret=hello-varnish' \
         --namespace default \
         --show-only ${template} \
         . || render_failed) |
@@ -6004,7 +5946,6 @@ backend default {
         --set 'server.agent.autoRemove.vcli.extraEnvs[0].value=bar' \
         --set 'server.agent.autoRemove.vcli.extraEnvs[1].name=BAZ' \
         --set 'server.agent.autoRemove.vcli.extraEnvs[1].value=bax' \
-        --set 'server.secret=hello-varnish' \
         --namespace default \
         --show-only ${template} \
         . || render_failed) |
@@ -6039,7 +5980,6 @@ backend default {
         --set 'server.agent.autoRemove.vcli.extraEnvs[1].name=FROM_SECRET' \
         --set 'server.agent.autoRemove.vcli.extraEnvs[1].valueFrom.secretKeyRef.name=my-secret' \
         --set 'server.agent.autoRemove.vcli.extraEnvs[1].valueFrom.secretKeyRef.key=my-key' \
-        --set 'server.secret=hello-varnish' \
         --namespace default \
         --show-only ${template} \
         . || render_failed) |
@@ -6072,7 +6012,6 @@ backend default {
         --set 'server.agent.autoRemove.vcli.resources.limits.memory=512Mi' \
         --set 'server.agent.autoRemove.vcli.resources.requests.cpu=100m' \
         --set 'server.agent.autoRemove.vcli.resources.requests.memory=128Mi' \
-        --set 'server.secret=foobar' \
         --namespace default \
         --show-only ${template} \
         . || render_failed) | tee -a /dev/stderr |
@@ -6091,7 +6030,6 @@ backend default {
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
         --set "server.agent.autoRemove.method=vcli" \
-        --set 'server.secret=foobar' \
         --namespace default \
         --show-only ${template} \
         . || render_failed) | tee -a /dev/stderr |
@@ -6112,7 +6050,6 @@ backend default {
         --set "server.agent.autoRemove.method=vcli" \
         --set 'server.agent.autoRemove.vcli.extraVolumeMounts[0].name=varnish-data' \
         --set 'server.agent.autoRemove.vcli.extraVolumeMounts[0].mountPath=/var/data' \
-        --set 'server.secret=foobar' \
         --namespace default \
         --show-only ${template} \
         . || render_failed) |
@@ -6140,7 +6077,6 @@ backend default {
         --set 'server.agent.enabled=true' \
         --set "server.agent.autoRemove.method=vcli" \
         --set "server.agent.autoRemove.vcli.extraVolumeMounts=${extraVolumeMounts}" \
-        --set 'server.secret=foobar' \
         --namespace default \
         --show-only ${template} \
         . || render_failed) |
@@ -6162,7 +6098,6 @@ backend default {
     local object=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --namespace default \
         --show-only ${template} \
         . || render_failed) |
@@ -6184,7 +6119,6 @@ backend default {
     local object=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --set 'server.initAgent.extraVolumeMounts[0].name=varnish-data' \
         --set 'server.initAgent.extraVolumeMounts[0].mountPath=/var/data' \
         --namespace default \
@@ -6211,7 +6145,6 @@ backend default {
     local object=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --set "server.initAgent.extraVolumeMounts=${extraVolumeMounts}" \
         --namespace default \
         --show-only ${template} \
@@ -6275,7 +6208,6 @@ release-namespace: {{ .Release.Namespace }}
     local actual=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.varnishncsa.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --set "global.securityContext=${securityContext}" \
         --set 'server.securityContext.ignore-this=yes' \
         --set 'server.varnishncsa.securityContext.runAsUser=1001' \
@@ -6301,7 +6233,6 @@ release-namespace: {{ .Release.Namespace }}
     local actual=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.varnishncsa.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --set 'global.securityContext.hello=world' \
         --set 'server.securityContext.ignore-this=yes' \
         --set "server.varnishncsa.securityContext=${securityContext}" \
@@ -6328,7 +6259,6 @@ release-namespace: to-be-override
     local actual=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.varnishncsa.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --set "global.securityContext=${securityContext}" \
         --set 'server.securityContext.ignore-this=yes' \
         --set 'server.varnishncsa.securityContext=release-namespace: {{ .Release.Namespace }}' \
