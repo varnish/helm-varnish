@@ -10,7 +10,6 @@ Sets up Pod annotations
 {{- $vclConfig := include "varnish-common.vclConfig" . }}
 {{- $vclConfigs := omit .Values.server.vclConfigs $defaultVcl }}
 {{- $cmdfileConfig := include "varnish-common.cmdfileConfig" . }}
-{{- $secretConfig := include "varnish-common.secretConfig" . }}
 {{- $extraManifests := .Values.extraManifests }}
 {{- $checksum := dict }}
 {{- if not (eq $mseConfig "") }}
@@ -32,9 +31,6 @@ Sets up Pod annotations
 {{- end }}
 {{- if not (eq $cmdfileConfig "") }}
 {{- $checksum = (merge (dict (print "checksum/" $.Release.Name "-cmdfile") (sha256sum $cmdfileConfig)) $checksum) }}
-{{- end }}
-{{- if not (eq $secretConfig "") }}
-{{- $checksum = (merge (dict (print "checksum/" $.Release.Name "-secret") (sha256sum $secretConfig)) $checksum) }}
 {{- end }}
 {{- if not (empty .Values.server.vcls.routes) }}
 {{- $bundleData := dict
@@ -199,23 +195,6 @@ volumes:
 - name: {{ .Release.Name }}-config-tls
   configMap:
     name: {{ include "varnish-common.fullname" . }}-tls
-{{- end }}
-{{- if and (not (empty .Values.server.secretFrom)) (not (eq .Values.server.secret "")) }}
-{{- fail "Either 'server.secret' or 'server.secretFrom' can be set." }}
-{{- else if and (not (empty .Values.server.secretFrom)) }}
-{{- if or (not (hasKey .Values.server.secretFrom "name")) (eq .Values.server.secretFrom.name "") }}
-{{- fail "'server.secretFrom' must contain a 'name' key." }}
-{{- end }}
-{{- if or (not (hasKey .Values.server.secretFrom "key")) (eq .Values.server.secretFrom.key "") }}
-{{- fail "'server.secretFrom' must contain a 'key' key." }}
-{{- end }}
-- name: {{ .Release.Name }}-config-secret
-  secret:
-    secretName: {{ .Values.server.secretFrom.name | quote }}
-{{- else if not (eq (include "varnish-common.secretConfig" .) "") }}
-- name: {{ .Release.Name }}-config-secret
-  secret:
-    secretName: {{ include "varnish-common.fullname" . }}-secret
 {{- end }}
 {{- if not (empty .Values.server.vcls.routes) }}
 - name: {{ .Release.Name }}-config-vcl-bundle-router
@@ -396,11 +375,9 @@ Composing the $varnishArgs list or arguments
     {{- end }}
 {{- end -}}
 {{/*
-    Secret
+    Secret, written by the secret init container
 */}}
-{{- if or (not (eq .Values.server.secret "")) (not (empty .Values.server.secretFrom)) }}
-    {{- $varnishArgs = concat $varnishArgs (list "-S" "/etc/varnish/secret" ) }}
-{{- end -}}
+{{- $varnishArgs = concat $varnishArgs (list "-S" "/etc/varnish/shared/secret" ) }}
 {{/*
     MSE
 */}}
@@ -614,15 +591,6 @@ Composing the $varnishArgs list or arguments
       mountPath: /etc/varnish/tls.conf
       subPath: tls.conf
     {{- end }}
-    {{- if and (not (empty .Values.server.secretFrom)) (hasKey .Values.server.secretFrom "name") (hasKey .Values.server.secretFrom "key") }}
-    - name: {{ .Release.Name }}-config-secret
-      mountPath: /etc/varnish/secret
-      subPath: {{ .Values.server.secretFrom.key | quote }}
-    {{- else if not (eq (include "varnish-common.secretConfig" .) "") }}
-    - name: {{ .Release.Name }}-config-secret
-      mountPath: /etc/varnish/secret
-      subPath: secret
-    {{- end }}
     {{- if not (empty .Values.server.vcls.routes) }}
     - name: {{ .Release.Name }}-config-vcl-bundle-router
       mountPath: /etc/varnish/vcls/router.vcl
@@ -822,10 +790,8 @@ Declares the Varnish Controller Agent container
     {{- else }}
     {{- fail "HTTP support must be enabled to enable Varnish Controller Agent: 'server.http.enabled'" }}
     {{- end }}
-    {{- if not (eq .Values.server.secret "") }}
     - name: VARNISH_CONTROLLER_VARNISH_SECRET
-      value: /etc/varnish/secret
-    {{- end }}
+      value: /etc/varnish/shared/secret
     {{- if and (eq (toString .Values.server.replicas) "1") .Values.server.agent.useReleaseName }}
     - name: VARNISH_CONTROLLER_AGENT_NAME
       value: "{{ .Release.Name }}"
@@ -878,17 +844,6 @@ Declares the Varnish Controller Agent container
       mountPath: /var/lib/varnish
     - name: {{ .Release.Name }}-config-shared
       mountPath: /etc/varnish/shared
-    {{- if and (not (empty .Values.server.secretFrom)) (hasKey .Values.server.secretFrom "name") (hasKey .Values.server.secretFrom "key") }}
-    - name: {{ .Release.Name }}-config-secret
-      mountPath: /etc/varnish/secret
-      subPath: {{ .Values.server.secretFrom.key | quote }}
-    {{- else if not (eq (include "varnish-common.secretConfig" .) "") }}
-    - name: {{ .Release.Name }}-config-secret
-      mountPath: /etc/varnish/secret
-      subPath: secret
-    {{- else }}
-    {{ fail "Secret must be set to enable Varnish Controller agent: 'server.secret' or 'secret.secretFrom'" }}
-    {{- end }}
     {{- if not (eq (include "varnish-common.vclConfig" .) "") }}
     - name: {{ .Release.Name }}-config-vcl
       mountPath: {{ .Values.server.vclConfigPath | quote }}
@@ -1044,8 +999,19 @@ Declares the Varnish init containers
 {{- define "varnish-common.initContainers" -}}
 {{- $msePersistenceEnabled := and (include "varnish-common.mseEnabled" .) .Values.server.mse.persistence.enabled }}
 {{- $mse4PersistenceEnabled := and (include "varnish-common.mse4Enabled" .) .Values.server.mse4.persistence.enabled }}
-{{- if or (and (include "varnish-common.agentEnabled" .) .Values.server.initAgent.enabled) .Values.server.extraInitContainers $msePersistenceEnabled $mse4PersistenceEnabled }}
 initContainers:
+  - name: {{ .Chart.Name }}-secret
+    {{- include "varnish-common.securityContext" (merge (dict "section" "server") .) | nindent 4 }}
+    {{- include "varnish-common.image" (merge (dict "image" .Values.server.image) .) | nindent 4 }}
+    {{- include "varnish-common.resources" (merge (dict "section" "server") .) | nindent 4 }}
+    {{- /* 0640: with the Pod's fsGroup, containers running as another user can still read it */}}
+    command:
+      - sh
+      - -c
+      - umask 027; test -s /etc/varnish/shared/secret || head -c 32 /dev/urandom > /etc/varnish/shared/secret
+    volumeMounts:
+      - name: {{ .Release.Name }}-config-shared
+        mountPath: /etc/varnish/shared
 {{- if $msePersistenceEnabled }}
   - name: mse-config
     {{- include "varnish-common.image" (merge (dict "image" .Values.server.image) .) | nindent 4 }}
@@ -1118,6 +1084,5 @@ initContainers:
   {{- else }}
     {{- toYaml .Values.server.extraInitContainers | nindent 2 }}
   {{- end }}
-{{- end }}
 {{- end }}
 {{- end }}

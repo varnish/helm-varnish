@@ -11,20 +11,6 @@ metadata:
     app.kubernetes.io/version: "APP_VERSION"
     app.kubernetes.io/managed-by: Helm
 ---
-# Source: varnish-enterprise/templates/secret.yaml
-apiVersion: v1
-kind: Secret
-metadata:
-  name: golden-varnish-enterprise-secret
-  labels:
-    helm.sh/chart: varnish-enterprise-CHART_VERSION
-    app.kubernetes.io/name: varnish-enterprise
-    app.kubernetes.io/instance: golden
-    app.kubernetes.io/version: "APP_VERSION"
-    app.kubernetes.io/managed-by: Helm
-data:
-  secret: czNjcjN0
----
 # Source: varnish-enterprise/templates/configmap-mse.yaml
 apiVersion: v1
 kind: ConfigMap
@@ -158,7 +144,6 @@ spec:
         app.kubernetes.io/name: varnish-enterprise
       annotations:
         checksum/golden-mse: 1c67517c566038ad2dcfd2b6ae9fc4a700017ef18d099fe0a3bbb97613dbb20f
-        checksum/golden-secret: 4e738ca5563c06cfd0018299933d58db1dd8bf97f6973dc99bf6cdc64b5550bd
         checksum/golden-tls: 50f7b62aaa3af5ec74b343ed5e0f9156f95fbdaded43ddb690f4f7711f1172bb
     spec:
       serviceAccountName: golden-varnish-enterprise
@@ -239,7 +224,7 @@ spec:
             - -a
             - http=0.0.0.0:6081
             - -S
-            - /etc/varnish/secret
+            - /etc/varnish/shared/secret
             - -s
             - mse,/etc/varnish/mse.conf
             - -A
@@ -259,9 +244,6 @@ spec:
             - name: golden-config-tls
               mountPath: /etc/varnish/tls.conf
               subPath: tls.conf
-            - name: golden-config-secret
-              mountPath: /etc/varnish/secret
-              subPath: secret
             - name: golden-config-vcl-wrapped-default-vcl
               mountPath: "/etc/varnish/wrapped-default.vcl"
               subPath: "wrapped-default.vcl"
@@ -325,7 +307,7 @@ spec:
             - name: VARNISH_CONTROLLER_VARNISH_PORT
               value: "6081"
             - name: VARNISH_CONTROLLER_VARNISH_SECRET
-              value: /etc/varnish/secret
+              value: /etc/varnish/shared/secret
             - name: VARNISH_CONTROLLER_AGENT_NAME
               valueFrom:
                 fieldRef:
@@ -351,9 +333,6 @@ spec:
               mountPath: /var/lib/varnish
             - name: golden-config-shared
               mountPath: /etc/varnish/shared
-            - name: golden-config-secret
-              mountPath: /etc/varnish/secret
-              subPath: secret
             - name: golden-varnish-controller
               mountPath: /var/lib/varnish-controller
         - name: varnish-enterprise-vcli
@@ -404,6 +383,19 @@ spec:
                       sleep 1
                     done
       initContainers:
+        - name: varnish-enterprise-secret
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 999
+          image: "quay.io/varnish-software/varnish-plus:APP_VERSION"
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - umask 027; test -s /etc/varnish/shared/secret || head -c 32 /dev/urandom > /etc/varnish/shared/secret
+          volumeMounts:
+            - name: golden-config-shared
+              mountPath: /etc/varnish/shared
         - name: mse-config
           image: "quay.io/varnish-software/varnish-plus:APP_VERSION"
           imagePullPolicy: IfNotPresent
@@ -455,9 +447,6 @@ spec:
       - name: golden-config-tls
         configMap:
           name: golden-varnish-enterprise-tls
-      - name: golden-config-secret
-        secret:
-          secretName: golden-varnish-enterprise-secret
       - name: golden-config-vcl-wrapped-default-vcl
         configMap:
           name: golden-varnish-enterprise-vcl-wrapped-default-vcl

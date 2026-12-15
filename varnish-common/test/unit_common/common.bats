@@ -838,6 +838,78 @@ release-namespace: {{ .Release.Namespace }}
     [ "${actual}" == 'null' ]
 }
 
+@test "${kind}/admin: secret init container" {
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.securityContext.readOnlyRootFilesystem=true' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local server=$(echo "$object" |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'")' |
+        tee -a /dev/stderr)
+
+    local init=$(echo "$object" |
+        yq -r -o=json -I=0 '.spec.template.spec.initContainers[0]' |
+        tee -a /dev/stderr)
+
+    local actual=$(echo "$init" | yq -r '.name' | tee -a /dev/stderr)
+    [ "${actual}" == "${chart}-secret" ]
+
+    local actual=$(echo "$init" | yq -r '.image' | tee -a /dev/stderr)
+    local expected=$(echo "$server" | yq -r '.image' | tee -a /dev/stderr)
+    [ -n "${expected}" ]
+    [ "${actual}" == "${expected}" ]
+
+    local actual=$(echo "$init" | yq -r -o=json -I=0 '.securityContext' | tee -a /dev/stderr)
+    local expected=$(echo "$server" | yq -r -o=json -I=0 '.securityContext' | tee -a /dev/stderr)
+    [[ "${actual}" == *'"readOnlyRootFilesystem":true'* ]]
+    [[ "${actual}" == *'"runAsUser":'"${default_uid}"* ]]
+    [ "${actual}" == "${expected}" ]
+
+    local actual=$(echo "$init" | yq -r -o=json -I=0 '.volumeMounts' | tee -a /dev/stderr)
+    [ "${actual}" == '[{"name":"release-name-config-shared","mountPath":"/etc/varnish/shared"}]' ]
+
+    local actual=$(echo "$init" | yq -r -o=json -I=0 '.command' | tee -a /dev/stderr)
+    [ "${actual}" == '["sh","-c","umask 027; test -s /etc/varnish/shared/secret || head -c 32 /dev/urandom > /etc/varnish/shared/secret"]' ]
+}
+
+@test "${kind}/admin: secret init container comes before extraInitContainers" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.extraInitContainers[0].name=extra' \
+        --set 'server.extraInitContainers[0].image=busybox' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '[.spec.template.spec.initContainers[].name]' |
+        tee -a /dev/stderr)
+    [ "${actual}" == '["'"${chart}"'-secret","extra"]' ]
+}
+
+@test "${kind}/admin: varnishd reads the generated secret by default" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+            .command' |
+        jq -r -c '.[index("-S") + 1]' |
+        tee -a /dev/stderr)
+    [ "${actual}" == "/etc/varnish/shared/secret" ]
+}
+
 @test "${kind}/ttl: omitted when null" {
     cd "$(chart_dir)"
 
@@ -1693,191 +1765,55 @@ release-namespace: {{ .Release.Namespace }}
     [ "${actual}" == '{"name":"release-name-data","hostPath":{"path":"/data/varnish","type":"directory"}}' ]
 }
 
-@test "${kind}/secret: can be configured" {
-    cd "$(chart_dir)"
-
-    local object=$((helm template \
-        --set "server.kind=${kind}" \
-        --set "server.secret=hello-varnish" \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) |
-        tee -a /dev/stderr)
-
-    local actual=$(echo "$object" |
-        yq -r -o=json -I=0 '.spec.template.metadata.annotations."checksum/release-name-secret"' |
-            tee -a /dev/stderr)
-    [ "${actual}" = '4ad139339508eb77f3875735b8415516f14f388e228071faa1d2b080429cdd9b' ]
-
-    local actual=$(echo "$object" |
-        yq -r -o=json -I=0 '.spec.template.spec.volumes[]? | select(.name == "release-name-config-secret")' |
-            tee -a /dev/stderr)
-    [ "${actual}" = '{"name":"release-name-config-secret","secret":{"secretName":"release-name-'"${chart}"'-secret"}}' ]
-
-    local container=$(echo "$object" |
-        yq -r -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'")' |
-            tee -a /dev/stderr)
-
-    local actual=$(echo "$container" |
-        yq -o=json -I=0 '.command' |
-            jq -r -c '.[index(["-S", "/etc/varnish/secret"]) + 1]' |
-            tee -a /dev/stderr)
-    [ "${actual}" == '/etc/varnish/secret' ]
-
-    local actual=$(echo "$container" |
-        yq -r -o=json -I=0 '.volumeMounts[] | select(.name == "release-name-config-secret")' |
-            tee -a /dev/stderr)
-    [ "${actual}" == '{"name":"release-name-config-secret","mountPath":"/etc/varnish/secret","subPath":"secret"}' ]
-}
-
-@test "${kind}/secret: can be configured with external secret" {
-    cd "$(chart_dir)"
-
-    local object=$((helm template \
-        --set "server.kind=${kind}" \
-        --set "server.secret=" \
-        --set "server.secretFrom.name=external-secret" \
-        --set "server.secretFrom.key=varnish-password" \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) |
-        tee -a /dev/stderr)
-
-    local actual=$(echo "$object" |
-        yq -r -o=json -I=0 '.spec.template.metadata.annotations."checksum/release-name-secret"' |
-            tee -a /dev/stderr)
-    [ "${actual}" = 'null' ]
-
-    local actual=$(echo "$object" |
-        yq -r -o=json -I=0 '.spec.template.spec.volumes[]? | select(.name == "release-name-config-secret")' |
-            tee -a /dev/stderr)
-    [ "${actual}" = '{"name":"release-name-config-secret","secret":{"secretName":"external-secret"}}' ]
-
-    local container=$(echo "$object" |
-        yq -r -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'")' |
-            tee -a /dev/stderr)
-
-    local actual=$(echo "$container" |
-        yq -o=json -I=0 '.command' |
-            jq -r -c '.[index(["-S", "/etc/varnish/secret"]) + 1]' |
-            tee -a /dev/stderr)
-    [ "${actual}" == '/etc/varnish/secret' ]
-
-    local actual=$(echo "$container" |
-        yq -r -o=json -I=0 '.volumeMounts[] | select(.name == "release-name-config-secret")' |
-            tee -a /dev/stderr)
-    [ "${actual}" == '{"name":"release-name-config-secret","mountPath":"/etc/varnish/secret","subPath":"varnish-password"}' ]
-}
-
-@test "${kind}/secret: cannot be configured with both value and external secret" {
-    cd "$(chart_dir)"
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --set "server.secret=super-secure-secret" \
-        --set "server.secretFrom.name=external-secret" \
-        --set "server.secretFrom.key=varnish-password" \
-        --namespace default \
-        --show-only ${template} \
-        . || true) 2>&1 |
-        tee -a /dev/stderr)
-    [[ "${actual}" == *"Either 'server.secret' or 'server.secretFrom' can be set"* ]]
-}
-
-@test "${kind}/secret: cannot be configured with external secret without name" {
-    cd "$(chart_dir)"
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --set "server.secret=" \
-        --set "server.secretFrom.key=varnish-password" \
-        --namespace default \
-        --show-only ${template} \
-        . || true) 2>&1 |
-        tee -a /dev/stderr)
-    [[ "${actual}" == *"'server.secretFrom' must contain a 'name' key"* ]]
-}
-
-@test "${kind}/secret: cannot be configured with external secret with name set to empty string" {
-    cd "$(chart_dir)"
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --set "server.secret=" \
-        --set "server.secretFrom.name=" \
-        --set "server.secretFrom.key=varnish-password" \
-        --namespace default \
-        --show-only ${template} \
-        . || true) 2>&1 |
-        tee -a /dev/stderr)
-    [[ "${actual}" == *"'server.secretFrom' must contain a 'name' key"* ]]
-}
-
-@test "${kind}/secret: cannot be configured with external secret without key" {
-    cd "$(chart_dir)"
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --set "server.secret=" \
-        --set "server.secretFrom.name=external-secret" \
-        --namespace default \
-        --show-only ${template} \
-        . || true) 2>&1 |
-        tee -a /dev/stderr)
-    [[ "${actual}" == *"'server.secretFrom' must contain a 'key' key"* ]]
-}
-
-@test "${kind}/secret: cannot be configured with external secret with key set to empty string" {
-    cd "$(chart_dir)"
-
-    local actual=$((helm template \
-        --set "server.kind=${kind}" \
-        --set "server.secret=" \
-        --set "server.secretFrom.name=external-secret" \
-        --set "server.secretFrom.key=" \
-        --namespace default \
-        --show-only ${template} \
-        . || true) 2>&1 |
-        tee -a /dev/stderr)
-    [[ "${actual}" == *"'server.secretFrom' must contain a 'key' key"* ]]
-}
-
-@test "${kind}/secret: not configured by default" {
+@test "${kind}/secret: no Secret, volume, mount or checksum for the varnishd secret" {
     cd "$(chart_dir)"
 
     local object=$((helm template \
         --set "server.kind=${kind}" \
         --namespace default \
-        --show-only ${template} \
         . || render_failed) |
         tee -a /dev/stderr)
 
     local actual=$(echo "$object" |
-        yq -r -o=json -I=0 '.spec.template.metadata.annotations."checksum/release-name-secret"' |
-            tee -a /dev/stderr)
-    [ "${actual}" = 'null' ]
-
-    local actual=$(echo "$object" |
-        yq -r -o=json -I=0 '.spec.template.spec.volumes[]? | select(.name == "release-name-config-secret")' |
-            tee -a /dev/stderr)
-    [ "${actual}" = '' ]
-
-    local container=$(echo "$object" |
-        yq -r -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'")' |
-            tee -a /dev/stderr)
-
-    local actual=$(echo "$container" |
-        yq -r -o=json -I=0 '.env[]? | select(.name == "VARNISH_SECRET_FILE") | .value' |
-            tee -a /dev/stderr)
+        yq -r 'select(.kind == "Secret") | .metadata.name' |
+        tee -a /dev/stderr)
     [ "${actual}" == '' ]
 
-    local actual=$(echo "$container" |
-        yq -r -o=json -I=0 '.volumeMounts[] | select(.name == "release-name-config-secret")' |
-            tee -a /dev/stderr)
+    local actual=$(echo "$object" |
+        grep \
+            -e '/etc/varnish/secret' \
+            -e 'config-secret' \
+            -e 'checksum/release-name-secret' || true)
     [ "${actual}" == '' ]
+}
+
+# Values files written for older charts still set these keys: they must not
+# break the render, and they must not change it either.
+@test "${kind}/secret: server.secret, secretFrom and secretFile are ignored" {
+    cd "$(chart_dir)"
+
+    local expected=$(helm template \
+        --set "server.kind=${kind}" \
+        --namespace default \
+        . 2>/dev/null || render_failed)
+    [ -n "${expected}" ]
+
+    local v
+    for v in \
+        'server.secret=hello-varnish' \
+        'server.secretFrom.name=external-secret,server.secretFrom.key=varnish-password' \
+        'server.secretFrom.name=external-secret' \
+        'server.secret=x,server.secretFrom.name=external-secret,server.secretFrom.key=k' \
+        'server.secretFile=files/secret'; do
+        echo "# ${v}" >&2
+        run --separate-stderr helm template \
+            --set "server.kind=${kind}" \
+            --set "${v}" \
+            --namespace default \
+            .
+        [ "$status" -eq 0 ]
+        [ "$output" == "$expected" ]
+    done
 }
 
 @test "${kind}/vcl: use the bundled vcl by default" {
@@ -3056,6 +2992,26 @@ requests:
         . || render_failed) | tee -a /dev/stderr |
         yq -r -o=json -I=0 '
             .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+            .resources' | tee -a /dev/stderr)
+
+    [ "${actual}" == '{"limits":{"cpu":"500m","memory":"512Mi"},"requests":{"cpu":"100m","memory":"128Mi"}}' ]
+}
+
+@test "${kind}/resources: secret init container inherits server resources" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'global.resources.limits.cpu=100m' \
+        --set 'global.resources.requests.cpu=100m' \
+        --set 'server.resources.limits.cpu=500m' \
+        --set 'server.resources.limits.memory=512Mi' \
+        --set 'server.resources.requests.memory=128Mi' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.initContainers[]? | select(.name == "'"${chart}"'-secret") |
             .resources' | tee -a /dev/stderr)
 
     [ "${actual}" == '{"limits":{"cpu":"500m","memory":"512Mi"},"requests":{"cpu":"100m","memory":"128Mi"}}' ]
@@ -4464,43 +4420,29 @@ env: {
     [ "${actual}" == "0.0.0.0:9999" ]
 }
 
-@test "${kind}/agent: can be enabled with external secret" {
+@test "${kind}/agent: uses the pod secret" {
     skip_unless_enterprise
     cd "$(chart_dir)"
 
-    local object=$((helm template \
-        --set "server.kind=${kind}" \
-        --set "server.agent.enabled=true" \
-        --set "server.secretFrom.name=external-secret" \
-        --set "server.secretFrom.key=varnish-secret" \
-        --namespace default \
-        --show-only ${template} \
-        . || render_failed) |
-        tee -a /dev/stderr)
-
-    local container=$(echo "$object" |
-        yq -r -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-agent")' |
-            tee -a /dev/stderr)
-
-    local actual=$(echo "$object" |
-        yq -r -o=json -I=0 '.spec.template.spec.volumes[]? | select(.name == "release-name-config-secret")' |
-            tee -a /dev/stderr)
-    [ "${actual}" = '{"name":"release-name-config-secret","secret":{"secretName":"external-secret"}}' ]
-}
-
-@test "${kind}/agent: cannot be enabled without secret" {
-    skip_unless_enterprise
-    cd "$(chart_dir)"
-
-    local actual=$((helm template \
+    local container=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
         --namespace default \
         --show-only ${template} \
-        . || true) 2>&1 |
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-agent")' |
         tee -a /dev/stderr)
-    [[ "${actual}" == *"Secret must be set to enable Varnish Controller agent"* ]]
+
+    local actual=$(echo "$container" |
+        yq -r '.env[] | select(.name == "VARNISH_CONTROLLER_VARNISH_SECRET") | .value' |
+        tee -a /dev/stderr)
+    [ "${actual}" == "/etc/varnish/shared/secret" ]
+
+    local actual=$(echo "$container" |
+        yq -r -o=json -I=0 '.volumeMounts[] | select(.mountPath == "/etc/varnish/secret")' |
+        tee -a /dev/stderr)
+    [ "${actual}" == '' ]
 }
 
 @test "${kind}/agent: can be enabled with private token" {

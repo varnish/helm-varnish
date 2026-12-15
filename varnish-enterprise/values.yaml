@@ -678,26 +678,6 @@ server:
       # Sets the storage size for Persistence Volume Claim for MSE4.
       storageSize: "10Gi"
 
-  # Sets the Varnish secret for accessing the varnishd admin interface. Either this value or
-  # `server.secretFrom` can be set.
-  secret: ""
-
-  # Sets the Varnish secret from an external Kubernetes secret for accessing the varnishd admin
-  # interface. Either this value or `server.secret` can be set.
-  # Availability: v1.3.0
-  # Example:
-  #     secretFrom:
-  #       name: secret-name
-  #       key: varnish-secret
-  secretFrom: {}
-
-  # Use the content of the given file path as Varnish secret. The file will be
-  # parsed as templated string. Will override "server.secret" if set. Note that
-  # the file must be placed inside the files/ directory in the Helm chart itself.
-  # Example:
-  #   secretFile: "files/secret"
-  secretFile: ""
-
   # A path to the main VCL configuration. This configuration affects the location where
   # `server.vclConfig` will be saved to, as well as the `VARNISH_VCL_CONF` environment variable in the
   # Varnish Enterprise container.
