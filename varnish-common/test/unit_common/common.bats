@@ -522,6 +522,42 @@ release-namespace: {{ .Release.Namespace }}
     [ "${actual}" == 'null' ]
 }
 
+@test "${kind}/startupProbe: can be configured with only httpGet" {
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.startupProbe.httpGet.path=/health' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local actual=$(echo "$object" |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") | .startupProbe' |
+            tee -a /dev/stderr)
+    [ "${actual}" == '{"httpGet":{"port":6081,"path":"/health"}}' ]
+}
+
+@test "${kind}/startupProbe: can be configured with only tcpSocket" {
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.startupProbe.tcpSocket.port=6081' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local actual=$(echo "$object" |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") | .startupProbe' |
+            tee -a /dev/stderr)
+    [ "${actual}" == '{"tcpSocket":{"port":6081}}' ]
+}
+
 @test "${kind}/http: cannot be disabled without disabling startupProbe" {
     cd "$(chart_dir)"
 

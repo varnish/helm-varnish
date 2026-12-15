@@ -284,7 +284,10 @@ Declares the probe for Varnish pod
     {{- toYaml (omit $probe.httpGet "port") | nindent 4 -}}
     {{ end }}
   {{- end }}
-  {{- toYaml (omit (omit $probe "httpGet") "tcpSocket") | nindent 2 }}
+  {{- $probeOptions := omit $probe "httpGet" "tcpSocket" }}
+  {{- if $probeOptions }}
+  {{- toYaml $probeOptions | nindent 2 }}
+  {{- end }}
 {{- end }}
 {{- end }}
 
