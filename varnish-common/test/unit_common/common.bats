@@ -3796,6 +3796,7 @@ env: {
         --set "server.kind=${kind}" \
         --set "server.workDir=-" \
         --set "server.delayedShutdown.method=mempool" \
+        --set "server.terminationGracePeriodSeconds=120" \
         --set "server.delayedShutdown.mempool.pollSeconds=5" \
         --set "server.delayedShutdown.mempool.waitSeconds=30" \
         --namespace default \
@@ -3827,6 +3828,7 @@ env: {
         --set "server.kind=${kind}" \
         --set 'server.workDir=' \
         --set "server.delayedShutdown.method=mempool" \
+        --set "server.terminationGracePeriodSeconds=120" \
         --namespace default \
         --show-only ${template} \
         . || render_failed) |
@@ -3988,12 +3990,13 @@ env: {
 }
 
 @test "${kind}/terminationGracePeriodSeconds: do nothing with delayedShutdown shutdown_delay seconds" {
+    skip_unless_enterprise
     cd "$(chart_dir)"
 
     local object=$((helm template \
         --set "server.kind=${kind}" \
         --set "server.terminationGracePeriodSeconds=180" \
-        --set "server.delayedShutdown.method=mempool" \
+        --set "server.delayedShutdown.method=shutdown_delay" \
         --set "server.delayedShutdown.shutdownDelay.seconds=1" \
         --namespace default \
         --show-only ${template} \
@@ -4005,6 +4008,174 @@ env: {
             .spec.template.spec.terminationGracePeriodSeconds' |
             tee -a /dev/stderr)
     [ "${actual}" == "180" ]
+}
+
+@test "${kind}/terminationGracePeriodSeconds: derived from delayedShutdown sleep" {
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set "server.kind=${kind}" \
+        --set "server.delayedShutdown.method=sleep" \
+        --set "server.delayedShutdown.sleep.seconds=120" \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local actual=$(echo "$object" |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.terminationGracePeriodSeconds' |
+            tee -a /dev/stderr)
+    [ "${actual}" == "180" ]
+}
+
+@test "${kind}/terminationGracePeriodSeconds: derived from default delayedShutdown sleep" {
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set "server.kind=${kind}" \
+        --set "server.delayedShutdown.method=sleep" \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local actual=$(echo "$object" |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.terminationGracePeriodSeconds' |
+            tee -a /dev/stderr)
+    [ "${actual}" == "150" ]
+}
+
+@test "${kind}/terminationGracePeriodSeconds: derived from delayedShutdown shutdown_delay" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set "server.kind=${kind}" \
+        --set "server.delayedShutdown.method=shutdown_delay" \
+        --set "server.delayedShutdown.shutdownDelay.seconds=120" \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local actual=$(echo "$object" |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.terminationGracePeriodSeconds' |
+            tee -a /dev/stderr)
+    [ "${actual}" == "180" ]
+}
+
+@test "${kind}/terminationGracePeriodSeconds: adds delayedHaltSeconds and shutdown_delay" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set "server.kind=${kind}" \
+        --set "server.delayedHaltSeconds=30" \
+        --set "server.delayedShutdown.method=shutdown_delay" \
+        --set "server.delayedShutdown.shutdownDelay.seconds=90" \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local actual=$(echo "$object" |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.terminationGracePeriodSeconds' |
+            tee -a /dev/stderr)
+    [ "${actual}" == "180" ]
+}
+
+@test "${kind}/terminationGracePeriodSeconds: delayedHaltSeconds takes priority over sleep" {
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set "server.kind=${kind}" \
+        --set "server.delayedHaltSeconds=30" \
+        --set "server.delayedShutdown.method=sleep" \
+        --set "server.delayedShutdown.sleep.seconds=90" \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local actual=$(echo "$object" |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.terminationGracePeriodSeconds' |
+            tee -a /dev/stderr)
+    [ "${actual}" == "90" ]
+}
+
+@test "${kind}/terminationGracePeriodSeconds: delayedHaltSeconds with mempool does not fail" {
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set "server.kind=${kind}" \
+        --set "server.delayedHaltSeconds=30" \
+        --set "server.delayedShutdown.method=mempool" \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local actual=$(echo "$object" |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.terminationGracePeriodSeconds' |
+            tee -a /dev/stderr)
+    [ "${actual}" == "90" ]
+}
+
+@test "${kind}/terminationGracePeriodSeconds: explicit value wins over delayedShutdown sleep" {
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set "server.kind=${kind}" \
+        --set "server.terminationGracePeriodSeconds=10" \
+        --set "server.delayedShutdown.method=sleep" \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local actual=$(echo "$object" |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.terminationGracePeriodSeconds' |
+            tee -a /dev/stderr)
+    [ "${actual}" == "10" ]
+}
+
+@test "${kind}/terminationGracePeriodSeconds: nothing derived from a zero delay" {
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set "server.kind=${kind}" \
+        --set "server.delayedShutdown.method=sleep" \
+        --set "server.delayedShutdown.sleep.seconds=0" \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local actual=$(echo "$object" |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.terminationGracePeriodSeconds' |
+            tee -a /dev/stderr)
+    [ "${actual}" == "null" ]
+}
+
+@test "${kind}/terminationGracePeriodSeconds: mempool requires terminationGracePeriodSeconds" {
+    cd "$(chart_dir)"
+
+    run helm template \
+        --set "server.kind=${kind}" \
+        --set "server.delayedShutdown.method=mempool" \
+        --namespace default \
+        --show-only ${template} \
+        .
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"'server.terminationGracePeriodSeconds' must be set when 'server.delayedShutdown.method' is 'mempool'"* ]]
 }
 
 @test "${kind}/agent: not enabled by default" {
