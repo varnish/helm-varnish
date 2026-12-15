@@ -134,6 +134,8 @@ jobs:
       - name: "Create kind cluster"
         if: ${{ hashFiles(format('{0}/test/e2e/*.sh', matrix.chart)) != '' }}
         uses: helm/kind-action@v1
+        with:
+          config: .github/kind.yaml
       - name: "End-to-end tests"
         if: ${{ hashFiles(format('{0}/test/e2e/*.sh', matrix.chart)) != '' }}
         run: |

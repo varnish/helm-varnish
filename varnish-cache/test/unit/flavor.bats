@@ -34,6 +34,27 @@ ENTERPRISE_ONLY='mse|license|cluster[-_.]|activedns|varnish-controller'
     done
 }
 
+@test "Flavor: only the secret init container, no agent secret variable" {
+    cd "$(chart_dir)"
+
+    for kind in Deployment StatefulSet DaemonSet; do
+        local object
+        object=$(helm template \
+            --set "server.kind=${kind}" \
+            --namespace default \
+            . 2>/dev/null)
+        echo "$object" >&2
+
+        local actual=$(echo "$object" |
+            yq -r -o=json -I=0 "select(.kind == \"${kind}\") | .spec.template.spec.initContainers | map(.name)" |
+            tee -a /dev/stderr)
+        [ "${actual}" == '["varnish-cache-secret"]' ]
+
+        local matches=$(echo "$object" | grep VARNISH_CONTROLLER_VARNISH_SECRET || true)
+        [ -z "${matches}" ]
+    done
+}
+
 @test "Flavor: rejects Enterprise-only values" {
     cd "$(chart_dir)"
 
