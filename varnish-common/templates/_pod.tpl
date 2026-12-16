@@ -256,8 +256,9 @@ volumes:
 {{/*
 Declares a probe of the Varnish container. One handler per probe: more than one
 fails. exec and grpc are rendered as given. tcpSocket and httpGet target
-server.http.port, whatever port they set. Without a handler, the probe is a
-tcpSocket on that port. A null exec, grpc or tcpSocket is unset, and
+server.http.port, or server.tls.port when HTTP is disabled, whatever port they
+set. On the TLS port, httpGet defaults to scheme HTTPS. Without a handler, the
+probe is a tcpSocket on that port. A null exec, grpc or tcpSocket is unset, and
 a probe holding nothing else is not rendered. An httpGet key counts as soon as
 it is present: "httpGet:" with no value is how 1.x values ask for an HTTP check
 on "/", so null cannot unset it.
@@ -289,10 +290,10 @@ on "/", so null cannot unset it.
 {{- if has $handler (list "exec" "grpc") }}
   {{- toYaml (pick $probe $handler) | nindent 2 }}
 {{- else }}
-  {{- if not .Values.server.http.enabled }}
-  {{- fail (print "HTTP support must be enabled to enable " $probeName ": 'server.http.enabled'") }}
+  {{- $port := include "varnish-common.probePort" . }}
+  {{- if not $port }}
+  {{- fail (printf "'%s.%s' needs a listener to probe: enable 'server.http.enabled' or 'server.tls.enabled', give the probe an exec or grpc handler, or disable it" $section $probeName) }}
   {{- end }}
-  {{- $port := .Values.server.http.port }}
   {{- if eq $handler "tcpSocket" }}
   tcpSocket:
     port: {{ $port }}
@@ -303,6 +304,10 @@ on "/", so null cannot unset it.
   {{- end }}
   {{- if not (hasKey $httpGet "path") }}
     {{- $httpGet = set $httpGet "path" "/" }}
+  {{- end }}
+  {{- /* an empty or null scheme is HTTP for Kubernetes, like no scheme */}}
+  {{- if not (or .Values.server.http.enabled (get $httpGet "scheme")) }}
+    {{- $httpGet = set $httpGet "scheme" "HTTPS" }}
   {{- end }}
   httpGet:
     port: {{ $port }}
