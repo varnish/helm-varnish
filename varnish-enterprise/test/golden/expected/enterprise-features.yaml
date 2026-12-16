@@ -366,8 +366,9 @@ spec:
             - /bin/sh
             - -c
             - |
-              vcli login || exit 1
-              sleep inf
+              trap 'exit 0' TERM INT
+              sleep inf &
+              wait $!
           env:
             - name: VARNISH_CONTROLLER_CLI_ENDPOINT
               value: "http://varnish-controller-apigw.default.svc.cluster.local:8080"
@@ -392,17 +393,42 @@ spec:
                   - /bin/sh
                   - -c
                   - |
-                    vcli login
-                    while true; do
-                      echo >&2 "Waiting for Varnish Controller Agent to shutdown..."
-                      if vcli agent list -f "name=${VARNISH_CONTROLLER_AGENT_NAME},state=3" 2>/dev/null; then
-                        agentId=$(vcli agent list --csv -f "name=${VARNISH_CONTROLLER_AGENT_NAME},state=3" | tail -n1 | cut -d, -f1)
-                        echo "Removing ${VARNISH_CONTROLLER_AGENT_NAME} from Varnish Controller"
-                        vcli agent delete -y "${agentId}"
-                        break
-                      fi
-                      sleep 1
-                    done
+                    remove_agent() {
+                      deadline=40
+                      start=$(date +%s)
+                      logged_in=false
+                      while true; do
+                        if [ $(( $(date +%s) - start )) -ge "${deadline}" ]; then
+                          echo >&2 "Giving up after ${deadline} seconds: ${VARNISH_CONTROLLER_AGENT_NAME} was not removed from Varnish Controller"
+                          exit 0
+                        fi
+                        if [ "${logged_in}" != true ]; then
+                          if login_output=$(vcli login 2>&1); then
+                            logged_in=true
+                          else
+                            # vcli prints its usage after the error: keep the error.
+                            echo >&2 "Waiting for Varnish Controller API (login failed: $(printf '%s\n' "${login_output}" | head -n 1))..."
+                            sleep 1
+                            continue
+                          fi
+                        fi
+                        echo >&2 "Waiting for Varnish Controller Agent to shutdown..."
+                        if vcli agent list -f "name=${VARNISH_CONTROLLER_AGENT_NAME},state=3" 2>/dev/null; then
+                          agentId=$(vcli agent list --csv -f "name=${VARNISH_CONTROLLER_AGENT_NAME},state=3" | tail -n1 | cut -d, -f1)
+                          echo "Removing ${VARNISH_CONTROLLER_AGENT_NAME} from Varnish Controller"
+                          vcli agent delete -y "${agentId}"
+                          break
+                        fi
+                        sleep 1
+                      done
+                    }
+                    # A preStop hook's output is not kept by Kubernetes: send it to the
+                    # container's own output when that is possible.
+                    if ( : >/proc/1/fd/2 ) 2>/dev/null; then
+                      remove_agent >/proc/1/fd/1 2>/proc/1/fd/2
+                    else
+                      remove_agent
+                    fi
       initContainers:
         - name: varnish-enterprise-secret
           securityContext:
