@@ -7551,6 +7551,35 @@ EOF
     [ -z "${actual}" ]
 }
 
+@test "${kind}/licenseSecret: no checksum annotation without a cluster" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set 'server.licenseSecret=test-value' \
+        --set "server.kind=${kind}" \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r '.spec.template.metadata.annotations // {} | keys | map(select(test("-license$"))) | length' |
+        tee -a /dev/stderr)
+    [ "${actual}" == "0" ]
+}
+
+@test "${kind}/licenseSecret: render succeeds when the Secret does not exist" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    run -0 --separate-stderr helm template \
+        --set 'server.licenseSecret=does-not-exist' \
+        --set "server.kind=${kind}" \
+        --namespace default \
+        --show-only ${template} \
+        .
+    local actual=$(echo "$output" | yq -r '.kind' | tee -a /dev/stderr)
+    [ "${actual}" == "${kind}" ]
+}
+
 @test "${kind}/extraEnvs: can be configured for varnishncsa" {
     cd "$(chart_dir)"
 
