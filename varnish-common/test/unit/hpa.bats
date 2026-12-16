@@ -160,3 +160,18 @@ scaleDown:
         tee -a /dev/stderr)
     [ "${actual}" == '[{"type":"Resources","resource":{"name":"cpu","target":{"type":"Utilization","averageUtilization":50}}}]' ]
 }
+
+@test "HorizontalPodAutoscaler: fails for a DaemonSet" {
+    cd "$(chart_dir)"
+
+    run --separate-stderr helm template \
+        --set 'server.kind=DaemonSet' \
+        --set 'server.autoscaling.enabled=true' \
+        --set 'server.autoscaling.maxReplicas=3' \
+        --namespace default \
+        --show-only templates/hpa.yaml \
+        .
+    [ "$status" -ne 0 ]
+    [[ "$stderr" == *"'server.autoscaling.enabled' cannot be enabled when 'server.kind' is 'DaemonSet'"* ]]
+    [[ "$output" != *"HorizontalPodAutoscaler"* ]]
+}
