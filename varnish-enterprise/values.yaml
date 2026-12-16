@@ -1069,9 +1069,10 @@ server:
   # An object that conforms to the Kubernetes [securityContext](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#containers) definition
   # of a Container
   #
-  # This securityContext will be set on the Varnish Enterprise container. For setting securityContext
-  # on the Pod itself, see `global.podSecurityContext`. For setting securityContext to all containers,
-  # see `global.securityContext`.
+  # This securityContext will be set on the Varnish Enterprise container, and on the init
+  # containers that run the same image (the secret, `mse-config` and `mse4-config` ones).
+  # For setting securityContext on the Pod itself, see `global.podSecurityContext`. For setting
+  # securityContext to all containers, see `global.securityContext`.
   securityContext: {}
 
   # An object that conforms to the Kubernetes [startupProbe](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#containers) definition
@@ -1159,7 +1160,8 @@ server:
 
   # An object that conforms to the Kubernetes [resources](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#containers)
   # definition of a Container. This configuration can be used to limit resources consumed
-  # by the Varnish Enterprise container.
+  # by the Varnish Enterprise container. It is also set on the init containers that run
+  # the same image (the secret, `mse-config` and `mse4-config` ones).
   # Example:
   #   resources:
   #     limits:
