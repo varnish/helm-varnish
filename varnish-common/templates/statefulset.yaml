@@ -9,7 +9,11 @@ metadata:
   {{- include "varnish-common.serverLabels" . | nindent 2 }}
   {{- include "varnish-common.serverAnnotations" . | nindent 2 }}
 spec:
+  {{- with .Values.server.serviceName }}
+  serviceName: {{ . | quote }}
+  {{- else }}
   serviceName: {{ include "varnish-common.fullname" . }}
+  {{- end }}
   {{- if not .Values.server.autoscaling.enabled }}
   replicas: {{ .Values.server.replicas }}
   {{- end }}
