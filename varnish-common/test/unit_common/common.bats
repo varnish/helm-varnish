@@ -5093,10 +5093,18 @@ env: {
             .spec.template.spec.containers[]? | select(.name == "'"${chart}"'")' |
             tee -a /dev/stderr)
 
-    local actual=$(echo "$container" |
-        yq -r -o=json -I=0 '.env[]? | select(.name == "VARNISH_CONTROLLER_AGENT_NAME") | .value' |
-            tee -a /dev/stderr)
-    [ "${actual}" == 'release-name' ]
+    # A DaemonSet has one Pod per node: the Pod name is used
+    if [ "${kind}" == "DaemonSet" ]; then
+        local actual=$(echo "$container" |
+            yq -r -o=json -I=0 '.env[]? | select(.name == "VARNISH_CONTROLLER_AGENT_NAME") | .valueFrom' |
+                tee -a /dev/stderr)
+        [ "${actual}" == '{"fieldRef":{"fieldPath":"metadata.name"}}' ]
+    else
+        local actual=$(echo "$container" |
+            yq -r -o=json -I=0 '.env[]? | select(.name == "VARNISH_CONTROLLER_AGENT_NAME") | .value' |
+                tee -a /dev/stderr)
+        [ "${actual}" == 'release-name' ]
+    fi
 
     local actual=$(echo "$container" |
         yq -o=json -I=0 '.command' |
@@ -5113,10 +5121,18 @@ env: {
             yq -r 'length > 0' | tee -a /dev/stderr)
     [ "${actual}" = "true" ]
 
-    local actual=$(echo "$container" |
-        yq -r -o=json -I=0 '.env[]? | select(.name == "VARNISH_CONTROLLER_AGENT_NAME") | .value' |
-            tee -a /dev/stderr)
-    [ "${actual}" == 'release-name' ]
+    # A DaemonSet has one Pod per node: the Pod name is used
+    if [ "${kind}" == "DaemonSet" ]; then
+        local actual=$(echo "$container" |
+            yq -r -o=json -I=0 '.env[]? | select(.name == "VARNISH_CONTROLLER_AGENT_NAME") | .valueFrom' |
+                tee -a /dev/stderr)
+        [ "${actual}" == '{"fieldRef":{"fieldPath":"metadata.name"}}' ]
+    else
+        local actual=$(echo "$container" |
+            yq -r -o=json -I=0 '.env[]? | select(.name == "VARNISH_CONTROLLER_AGENT_NAME") | .value' |
+                tee -a /dev/stderr)
+        [ "${actual}" == 'release-name' ]
+    fi
 }
 
 @test "${kind}/agent: can be enabled with custom http port" {
