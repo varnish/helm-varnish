@@ -16,3 +16,5 @@ __     __               _     _
 
           varnish-cache.org
 {{- end }}
+
+{{ include "varnish-common.notes" . }}

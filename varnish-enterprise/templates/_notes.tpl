@@ -1,0 +1,1 @@
+../../varnish-common/templates/_notes.tpl
