@@ -196,6 +196,8 @@ spec:
             - thread_pool_stack=96k
             - -a
             - proxy=:8088,PROXY
+            - -a
+            - proxy-sock=/tmp/varnish-proxy.sock,mode=0700,PROXY
           volumeMounts:
             - name: golden-varnish-vsm
               mountPath: /var/lib/varnish
