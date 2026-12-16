@@ -1,0 +1,63 @@
+{{- /*
+Pod run by "helm test": it requests / through the Service and succeeds on any
+HTTP response, as Varnish answers 503 without a healthy backend. It carries no
+selector label, so that the Service, the workload, the PodDisruptionBudget and
+the NetworkPolicy never take it for a Varnish Pod. It takes the service
+account (for its image pull secrets, without its token), the nodeSelector and
+the tolerations of the Varnish Pods, to be schedulable where they are, and it
+runs on a node with a Varnish Pod when the Service only routes to the Pods of
+the node ('server.service.internalTrafficPolicy' set to Local). It
+keeps trying for about a minute, as the Service refuses connections until a
+Varnish Pod is ready. It is kept when it fails, for "kubectl logs".
+*/}}
+{{- $scheme := include "varnish-common.serviceScheme" . }}
+{{- if $scheme }}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "varnish-common.fullname" . }}-test-connection
+  labels:
+    helm.sh/chart: {{ include "varnish-common.chart" . }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/component: test-connection
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  {{- include "varnish-common.podServiceAccount" . | indent 2 }}
+  automountServiceAccountToken: false
+  {{- include "varnish-common.podImagePullSecrets" . | indent 2 }}
+  {{- include "varnish-common.podSecurityContext" . | indent 2 }}
+  {{- include "varnish-common.nodeSelector" . | indent 2 }}
+  {{- include "varnish-common.tolerations" . | indent 2 }}
+  {{- if eq (.Values.server.service.internalTrafficPolicy | default "" | toString) "Local" }}
+  affinity:
+    podAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        - topologyKey: kubernetes.io/hostname
+          labelSelector:
+            matchLabels:
+              {{- include "varnish-common.selectorLabels" . | nindent 14 }}
+  {{- end }}
+  containers:
+    - name: curl
+      {{- include "varnish-common.securityContext" (merge (dict "section" "server") .) | nindent 6 }}
+      {{- include "varnish-common.image" (merge (dict "image" .Values.server.image) .) | nindent 6 }}
+      {{- include "varnish-common.resources" (merge (dict "section" "server") .) | nindent 6 }}
+      command:
+        - sh
+        - -c
+        - |
+          i=0
+          until curl -sS -o /dev/null -w 'HTTP %{http_code}\n' --max-time 5 "$@"; do
+            i=$((i + 1))
+            [ "$i" -lt 30 ] || exit 1
+            sleep 2
+          done
+        - sh
+        {{- if eq $scheme "https" }}
+        - --insecure
+        {{- end }}
+        - {{ printf "%s://%s:%s/" $scheme (include "varnish-common.fullname" .) (include "varnish-common.servicePort" .) | quote }}
+{{- end }}

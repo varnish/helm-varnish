@@ -155,6 +155,24 @@ notes() {
     grep -q 'include "varnish-common.notes"' templates/NOTES.txt
 }
 
+@test "notes: shows helm test when the hook is rendered" {
+    cd "$(chart_dir)"
+
+    local actual=$(notes)
+    [[ "$actual" == *"once its Pods are ready"* ]]
+    [[ "$actual" == *"helm test rel --namespace ns1"* ]]
+
+    local actual=$(notes --set 'server.service.enabled=false')
+    [[ "$actual" != *"helm test"* ]]
+
+    local actual=$(notes \
+        --set 'server.service.http.enabled=false' \
+        --set 'server.service.extraServices[0].name=x' \
+        --set 'server.service.extraServices[0].port=1' \
+        --set 'server.service.extraServices[0].targetPort=1')
+    [[ "$actual" != *"helm test"* ]]
+}
+
 @test "notes: NodePort with a Local external traffic policy uses the node of a Varnish Pod" {
     cd "$(chart_dir)"
     local fn=$(chart_name)

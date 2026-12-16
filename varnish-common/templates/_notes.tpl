@@ -48,6 +48,10 @@ To reach it from your machine:
   kubectl port-forward service/{{ $fullname }} --namespace {{ $ns }} {{ $localPort }}:{{ $port }}
   {{ $curl }} {{ $scheme }}://127.0.0.1:{{ $localPort }}/
 {{- end }}
+
+To check that Varnish answers through the Service, once its Pods are ready:
+
+  helm test {{ .Release.Name }} --namespace {{ $ns }}
 {{- end }}
 {{- end }}
 
