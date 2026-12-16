@@ -5346,9 +5346,9 @@ env: {
     local actual=$(echo "$object" |
         yq -r -o=json -I=0 '
             .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-agent") |
-            .env[]? | select(.name == "VARNISH_CONTROLLER_PRIVATE_TOKEN") | .value' |
+            .env[]? | select(.name == "VARNISH_CONTROLLER_PRIVATE_TOKEN")' |
             tee -a /dev/stderr)
-    [ "${actual}" == 'private-token' ]
+    [ "${actual}" == '{"name":"VARNISH_CONTROLLER_PRIVATE_TOKEN","valueFrom":{"secretKeyRef":{"name":"release-name-'"${chart}"'-agent-credentials","key":"private-token"}}}' ]
 }
 
 @test "${kind}/agent: inherits securityContext from global and agent" {
@@ -6480,7 +6480,7 @@ backend default {
     local actual=$(echo "$container" |
         yq -r -o=json -I=0 '.env[]? | select(.name == "VARNISH_CONTROLLER_CLI_PASSWORD")' |
             tee -a /dev/stderr)
-    [ "${actual}" == '{"name":"VARNISH_CONTROLLER_CLI_PASSWORD","value":"passw0rd"}' ]
+    [ "${actual}" == '{"name":"VARNISH_CONTROLLER_CLI_PASSWORD","valueFrom":{"secretKeyRef":{"name":"release-name-'"${chart}"'-agent-credentials","key":"vcli-password"}}}' ]
 }
 
 @test "${kind}/agent/autoRemove/vcli: can be configured with passwordFrom" {

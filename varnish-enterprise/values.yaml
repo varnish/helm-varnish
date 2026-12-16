@@ -1524,8 +1524,22 @@ server:
     logLevel: "debug"
 
     # Sets a [Varnish Controller private token][varnish-controller-private-token].
+    # The chart stores the value in the `<fullname>-agent-credentials` Secret it creates,
+    # and the Pods are restarted when the value changes. Cannot be set together with
+    # `server.agent.privateTokenFrom`, which is preferred: a value set here is also kept
+    # in the values of the Helm release, and the `checksum/<release>-agent` annotation of
+    # the Pods is an unsalted SHA-256 of the plain agent credentials, which lets anyone
+    # allowed to read Pods verify a guess. Only set a long random value here.
     # Availability: v1.5.0
     privateToken: ""
+
+    # Reads the Varnish Controller private token from an existing Kubernetes secret.
+    # Both `name` and `key` are required. Cannot be set together with
+    # `server.agent.privateToken`. The Pods are not restarted when that secret changes.
+    # Availability: v1.12.0
+    privateTokenFrom:
+      name: ""
+      key: ""
 
     # Sets the extra environment variables for Varnish Controller Agent.
     # Can be set as either an object, a list, or a templated string.
@@ -1682,10 +1696,17 @@ server:
         # Configures the username to connect to Varnish Controller API.
         username: admin
 
-        # Configures NATS password as a string.
+        # Configures the password of `username` for the Varnish Controller API, as a string.
+        # The chart stores the value in the `<fullname>-agent-credentials` Secret it creates,
+        # under the `vcli-password` key, and the Pods are restarted when the value changes.
+        # `passwordFrom` is preferred: a value set here is also kept in the values of the
+        # Helm release, and the `checksum/<release>-agent` annotation of the Pods is an
+        # unsalted SHA-256 of the plain agent credentials, which lets anyone allowed to
+        # read Pods verify a guess. Only set a long random value here.
         password: ""
 
-        # Configures NATS password from a Kubernetes secret. By default, it uses an
+        # Configures the password of `username` for the Varnish Controller API from a
+        # Kubernetes secret. Used when `password` is empty. By default, it uses an
         # auto-generated password from a "varnish-controller-credentials" secret.
         passwordFrom:
           name: varnish-controller-credentials

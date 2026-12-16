@@ -71,6 +71,18 @@ does not exist yet: no annotation then.
 {{- $checksum = (merge (dict (print "checksum/" $.Release.Name "-license") (sha256sum $licenseData)) $checksum) }}
 {{- end }}
 {{- end }}
+{{- /*
+The containers read the agent credentials with secretKeyRef, which a running
+Pod never reads again: the checksum restarts the Pods when a value changed.
+The key is short on purpose: its name part is limited to 63 characters, and a
+release name can have 53. The checksum is not salted, so it lets a reader of
+the Pod verify a guess of the values: values.yaml says so, and recommends the
+"From" forms, which have no checksum.
+*/}}
+{{- $credentials := include "varnish-common.agentCredentials" . | fromJson }}
+{{- if $credentials }}
+{{- $checksum = (merge (dict (print "checksum/" $.Release.Name "-agent") (sha256sum (toJson $credentials))) $checksum) }}
+{{- end }}
 {{- include "varnish-common.toYamlField"
   (merge
     (dict
@@ -863,9 +875,20 @@ Declares the Varnish Controller Agent container
     - name: VARNISH_CONTROLLER_BASE_URL
       value: {{ printf "http://$(VARNISH_CONTROLLER_VARNISH_HOST)%s" (ternary "" (printf ":%s" $httpPort) (eq $httpPort "80")) | quote }}
     {{- end }}
-    {{- if not (empty .Values.server.agent.privateToken) }}
+    {{- $credentials := include "varnish-common.agentCredentials" . | fromJson }}
+    {{- $tokenFrom := .Values.server.agent.privateTokenFrom | default dict }}
+    {{- if hasKey $credentials "private-token" }}
     - name: VARNISH_CONTROLLER_PRIVATE_TOKEN
-      value: {{ .Values.server.agent.privateToken | quote }}
+      valueFrom:
+        secretKeyRef:
+          name: {{ include "varnish-common.agentCredentialsName" . | quote }}
+          key: private-token
+    {{- else if $tokenFrom.name }}
+    - name: VARNISH_CONTROLLER_PRIVATE_TOKEN
+      valueFrom:
+        secretKeyRef:
+          name: {{ $tokenFrom.name | quote }}
+          key: {{ $tokenFrom.key | quote }}
     {{- end }}
     {{- include "varnish-common.toEnv" (merge (dict "envs" .Values.server.agent.extraEnvs) .) | nindent 4 }}
   {{- include "varnish-common.resources" (merge (dict "section" "server.agent") .) | nindent 2 }}
@@ -960,7 +983,10 @@ Declares the Varnish Controller VCLI container for agent auto-removal
       value: {{ .Values.server.agent.autoRemove.vcli.username | quote }}
     {{- if not (empty .Values.server.agent.autoRemove.vcli.password) }}
     - name: VARNISH_CONTROLLER_CLI_PASSWORD
-      value: {{ .Values.server.agent.autoRemove.vcli.password | quote }}
+      valueFrom:
+        secretKeyRef:
+          name: {{ include "varnish-common.agentCredentialsName" . | quote }}
+          key: vcli-password
     {{- else if not (empty .Values.server.agent.autoRemove.vcli.passwordFrom) }}
     - name: VARNISH_CONTROLLER_CLI_PASSWORD
       valueFrom:

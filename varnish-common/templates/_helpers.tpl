@@ -52,6 +52,41 @@ be read behind this check or one of the predicates below.
 {{- end }}
 
 {{/*
+Name of the Secret holding the agent credentials given as plain values.
+*/}}
+{{- define "varnish-common.agentCredentialsName" -}}
+{{ include "varnish-common.fullname" . }}-agent-credentials
+{{- end }}
+
+{{/*
+Returns, as JSON, the agent credentials given as plain values, by key of the
+agent-credentials Secret. Only the ones a container reads: {} without the
+agent, and no vcli password without the vcli container. Fails when the private
+token is given both as a value and as a Secret reference. Varnish Enterprise
+only.
+*/}}
+{{- define "varnish-common.agentCredentials" -}}
+{{- $credentials := dict }}
+{{- if include "varnish-common.agentEnabled" . }}
+{{- $agent := .Values.server.agent }}
+{{- $tokenFrom := $agent.privateTokenFrom | default dict }}
+{{- if and (not (empty $agent.privateToken)) (or $tokenFrom.name $tokenFrom.key) }}
+{{- fail "Only one of 'server.agent.privateToken' and 'server.agent.privateTokenFrom' can be set" }}
+{{- end }}
+{{- if ne (empty $tokenFrom.name) (empty $tokenFrom.key) }}
+{{- fail "'server.agent.privateTokenFrom' needs both 'name' and 'key'" }}
+{{- end }}
+{{- if not (empty $agent.privateToken) }}
+{{- $_ := set $credentials "private-token" (toString $agent.privateToken) }}
+{{- end }}
+{{- if and (eq $agent.autoRemove.method "vcli") (not (empty $agent.autoRemove.vcli.password)) }}
+{{- $_ := set $credentials "vcli-password" (toString $agent.autoRemove.vcli.password) }}
+{{- end }}
+{{- end }}
+{{- toJson $credentials }}
+{{- end }}
+
+{{/*
 Port the chart-managed probes target: HTTP when enabled, else TLS. Empty without a listener.
 */}}
 {{- define "varnish-common.probePort" -}}
