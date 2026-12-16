@@ -83,3 +83,106 @@ load _helpers
 
     [ "${actual}" == "Local" ]
 }
+
+@test "Service: no http port when server.http.enabled is false" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set 'server.http.enabled=false' \
+        --set 'server.tls.enabled=true' \
+        --namespace default \
+        --show-only templates/service.yaml \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '.spec.ports | map(.name)' | tee -a /dev/stderr)
+
+    [ "${actual}" == '["https"]' ]
+}
+
+@test "Service: https port not exposed by server.tls.enabled alone" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set 'server.tls.enabled=true' \
+        --namespace default \
+        --show-only templates/service.yaml \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '.spec.ports | map(.name)' | tee -a /dev/stderr)
+
+    [ "${actual}" == '["http"]' ]
+}
+
+@test "Service: server.service.http.enabled=false still hides the http port" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set 'server.service.http.enabled=false' \
+        --set 'server.tls.enabled=true' \
+        --set 'server.service.https.enabled=true' \
+        --namespace default \
+        --show-only templates/service.yaml \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '.spec.ports | map(.name)' | tee -a /dev/stderr)
+
+    [ "${actual}" == '["https"]' ]
+}
+
+@test "Service: no https port when server.tls.enabled is false" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set 'server.service.https.enabled=true' \
+        --namespace default \
+        --show-only templates/service.yaml \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '.spec.ports | map(.name)' | tee -a /dev/stderr)
+
+    [ "${actual}" == '["http"]' ]
+}
+
+@test "Service: fails with no listener" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set 'server.http.enabled=false' \
+        --namespace default \
+        --show-only templates/service.yaml \
+        . || true) 2>&1 |
+        tee -a /dev/stderr)
+
+    [[ "${actual}" == *"The Service has no port"* ]]
+}
+
+@test "Service: extraServices alone render without a listener" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set 'server.http.enabled=false' \
+        --set 'server.livenessProbe=' \
+        --set 'server.readinessProbe=' \
+        --set 'server.service.extraServices[0].name=proxy' \
+        --set 'server.service.extraServices[0].targetPort=8088' \
+        --set 'server.service.extraServices[0].port=8088' \
+        --namespace default \
+        --show-only templates/service.yaml \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '.spec.ports | map(.name)' | tee -a /dev/stderr)
+
+    [ "${actual}" == '["extra-proxy"]' ]
+}
+
+@test "Service: tls-only headless uses server.tls.port" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set 'server.service.type=ClusterIP' \
+        --set 'server.service.clusterIP=None' \
+        --set 'server.http.enabled=false' \
+        --set 'server.tls.enabled=true' \
+        --set 'server.tls.port=8443' \
+        --namespace default \
+        --show-only templates/service.yaml \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '.spec.ports' | tee -a /dev/stderr)
+
+    [ "${actual}" == '[{"name":"https","port":8443,"targetPort":8443}]' ]
+}
