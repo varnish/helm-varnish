@@ -58,10 +58,16 @@ ENTERPRISE_ONLY='mse|license|cluster[-_.]|activedns|varnish-controller'
 @test "Flavor: no Varnish Controller agent variables" {
     cd "$(chart_dir)"
 
-    for kind in Deployment StatefulSet DaemonSet; do
+    # The agent name depends on the kind and on autoscaling in Varnish Enterprise
+    for flags in \
+        'server.kind=Deployment' \
+        'server.kind=StatefulSet' \
+        'server.kind=DaemonSet' \
+        'server.kind=Deployment,server.autoscaling.enabled=true,server.autoscaling.maxReplicas=5' \
+        'server.kind=StatefulSet,server.autoscaling.enabled=true,server.autoscaling.maxReplicas=5'; do
         local object
         object=$(helm template \
-            --set "server.kind=${kind}" \
+            --set "${flags}" \
             --namespace default \
             . 2>/dev/null)
         echo "$object" >&2

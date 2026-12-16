@@ -1594,7 +1594,10 @@ server:
     #       mountPath: /etc/varnish/extra
     extraVolumeMounts: []
 
-    # When `server.replicas` is set to 1, use Helm Chart release name as Varnish Enterprise server name.
+    # Uses the Helm release name as the Varnish Controller Agent name instead of the Pod name.
+    # Only applies when the release can only have one Pod: `server.replicas` is 1,
+    # `server.autoscaling.enabled` is false and `server.kind` is not `DaemonSet`. Otherwise the
+    # Pod name is used so that each agent registers under its own name.
     # Availability: v1.4.0
     # Type: boolean
     useReleaseName: false

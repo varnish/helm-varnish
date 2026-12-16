@@ -384,3 +384,22 @@ Takes a dict with "name" and "Values".
   value: "{{ $workDir }}"
 {{- end }}
 {{- end }}
+
+{{/*
+Declares VARNISH_CONTROLLER_AGENT_NAME. The release name is used only when
+server.agent.useReleaseName is set and the release can only have one Pod:
+server.replicas is 1, autoscaling is disabled and server.kind is not
+DaemonSet. Otherwise the Pod name is used. Every container that reads the
+agent name or the agent directory must use this helper so that they all agree.
+*/}}
+{{- define "varnish-common.agentNameEnv" -}}
+{{- if and .Values.server.agent.useReleaseName (eq (toString .Values.server.replicas) "1") (not .Values.server.autoscaling.enabled) (ne .Values.server.kind "DaemonSet") -}}
+- name: VARNISH_CONTROLLER_AGENT_NAME
+  value: {{ .Release.Name | quote }}
+{{- else -}}
+- name: VARNISH_CONTROLLER_AGENT_NAME
+  valueFrom:
+    fieldRef:
+      fieldPath: metadata.name
+{{- end }}
+{{- end }}

@@ -596,15 +596,7 @@ Composing the $varnishArgs list or arguments
     {{- end }}
     {{- end }}
     {{- if and (include "varnish-common.agentEnabled" .) (not .Values.server.initAgent.enabled) }}
-    {{- if and (eq (toString .Values.server.replicas) "1") .Values.server.agent.useReleaseName }}
-    - name: VARNISH_CONTROLLER_AGENT_NAME
-      value: "{{ .Release.Name }}"
-    {{- else }}
-    - name: VARNISH_CONTROLLER_AGENT_NAME
-      valueFrom:
-        fieldRef:
-          fieldPath: metadata.name
-    {{- end }}
+    {{- include "varnish-common.agentNameEnv" . | nindent 4 }}
     {{- end }}
     {{- include "varnish-common.workDirEnv" (dict "name" "VARNISH_WORKDIR" "Values" .Values) | nindent 4 }}
     {{- if (include "varnish-common.clusterEnabled" .) }}
@@ -845,15 +837,7 @@ Declares the Varnish Controller Agent container
     {{- end }}
     - name: VARNISH_CONTROLLER_VARNISH_SECRET
       value: /etc/varnish/shared/secret
-    {{- if and (eq (toString .Values.server.replicas) "1") .Values.server.agent.useReleaseName }}
-    - name: VARNISH_CONTROLLER_AGENT_NAME
-      value: "{{ .Release.Name }}"
-    {{- else }}
-    - name: VARNISH_CONTROLLER_AGENT_NAME
-      valueFrom:
-        fieldRef:
-          fieldPath: metadata.name
-    {{- end }}
+    {{- include "varnish-common.agentNameEnv" . | nindent 4 }}
     {{- if and .Values.server.agent.logLevel (not (eq .Values.server.agent.logLevel "")) }}
     - name: VARNISH_CONTROLLER_LOG
       value: {{ .Values.server.agent.logLevel | quote }}
@@ -987,15 +971,7 @@ Declares the Varnish Controller VCLI container for agent auto-removal
     {{- fail "Either 'server.agent.autoRemove.vcli.password' or 'server.agent.autoRemove.vcli.passwordFrom' must be set" }}
     {{- end }}
     {{- if (include "varnish-common.agentEnabled" .) }}
-    {{- if and (eq (toString .Values.server.replicas) "1") .Values.server.agent.useReleaseName }}
-    - name: VARNISH_CONTROLLER_AGENT_NAME
-      value: "{{ .Release.Name }}"
-    {{- else }}
-    - name: VARNISH_CONTROLLER_AGENT_NAME
-      valueFrom:
-        fieldRef:
-          fieldPath: metadata.name
-    {{- end }}
+    {{- include "varnish-common.agentNameEnv" . | nindent 4 }}
     {{- end }}
     {{- if .Values.server.agent.autoRemove.vcli.extraEnvs }}
     {{- include "varnish-common.toEnv" (merge (dict "envs" .Values.server.agent.autoRemove.vcli.extraEnvs) .) | nindent 4 }}
@@ -1114,15 +1090,7 @@ initContainers:
     {{- include "varnish-common.securityContext" (merge (dict "section" "server.initAgent") .) | nindent 4 }}
     {{- include "varnish-common.resources" (merge (dict "section" "server.initAgent") .) | nindent 4 }}
     env:
-    {{- if and (eq (toString .Values.server.replicas) "1") .Values.server.agent.useReleaseName }}
-      - name: VARNISH_CONTROLLER_AGENT_NAME
-        value: "{{ .Release.Name }}"
-    {{- else }}
-      - name: VARNISH_CONTROLLER_AGENT_NAME
-        valueFrom:
-          fieldRef:
-            fieldPath: metadata.name
-    {{- end }}
+      {{- include "varnish-common.agentNameEnv" . | nindent 6 }}
     volumeMounts:
       - name: {{ .Release.Name }}-config-shared
         mountPath: /etc/varnish/shared
