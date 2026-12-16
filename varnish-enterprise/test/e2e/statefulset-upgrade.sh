@@ -23,7 +23,7 @@ RELEASE=e2e-sts
 NAMESPACE=e2e-statefulset-upgrade
 STATEFULSET="$RELEASE-varnish-enterprise"
 POD="$STATEFULSET-0"
-PREFIX_VERSION=1.11.0
+PREFIX_VERSION=1.11.1
 FORBIDDEN="updates to statefulset spec for fields other than"
 
 cleanup() {

@@ -536,7 +536,7 @@ server:
     #     helm upgrade ...
     # Existing volumes are not changed by this: they keep their size, and must
     # be expanded separately before raising `storageSize`.
-    # The same is needed once when upgrading from a chart older than v1.11.1.
+    # The same is needed once when upgrading from a chart older than v1.11.2.
     persistence:
       # Enables MSE persistence mode using [PersistentVolumes](https://kubernetes.io/docs/concepts/storage/persistent-volumes/).
       # This configuration is only available when `server.kind` is set to StatefulSet. See the
@@ -625,7 +625,7 @@ server:
     #     helm upgrade ...
     # Existing volumes are not changed by this: they keep their size, and must
     # be expanded separately before raising `storageSize`.
-    # The same is needed once when upgrading from a chart older than v1.11.1.
+    # The same is needed once when upgrading from a chart older than v1.11.2.
     persistence:
       # Enables MSE4 persistency; only applicable if kind is "StatefulSet".
       # Note that the backing storage must be "ext4".
@@ -809,10 +809,6 @@ server:
   # default. If `server.delayedShutdown` took 30 seconds, then `server.terminationGracePeriodSeconds`
   # should be set to at least 330 seconds in order to have a zero-downtime during a rolling update or
   # scaling down.
-  #
-  # When set to 0 (the default), the value is derived from `server.delayedShutdown` (see
-  # `server.delayedShutdown.method`), or left to the Kubernetes default of 30 seconds when no delayed
-  # shutdown is configured.
   # Availability: v1.6.0
   terminationGracePeriodSeconds: 0
 
@@ -832,7 +828,7 @@ server:
     # - `mempool` polls varnishstat for `MEMPOOL.sess` to go down to zero. This allows for the quickest shutdown but requires tuning `server.delayedShutdown.mempool.pollSeconds` to the traffic patterns, as `MEMPOOL.sess` may become 0 momentary resulting in an early shutdown.
     # - `shutdown_delay` similar to `sleep`, but utilizes Varnish Enterprise's `shutdown_delay` feature (available since 6.0.13r2) to perform the wait in-engine instead of relying on preStop and an external command.
     #
-    # When `server.terminationGracePeriodSeconds` is left at 0, it is derived from the method: the configured delay plus 60 seconds for `sleep` and `shutdown_delay`. The `mempool` method has no fixed duration, so `server.terminationGracePeriodSeconds` must be set with it, to the longest time a drain is allowed to take.
+    # When `server.delayedShutdown.method` is set to a value other than "none", `server.terminationGracePeriodSeconds` must also be set.
     # Availability: v1.6.0
     method: "none"
 
@@ -1584,7 +1580,7 @@ server:
     #     helm upgrade ...
     # Existing volumes are not changed by this: they keep their size, and must
     # be expanded separately before raising `storageSize`.
-    # The same is needed once when upgrading from a chart older than v1.11.1.
+    # The same is needed once when upgrading from a chart older than v1.11.2.
     persistence:
       # Enables Varnish Controller Agent state persistency using PersistentVolumes.
       # Type: boolean
