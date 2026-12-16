@@ -818,11 +818,12 @@ release-namespace: {{ .Release.Namespace }}
     [ "${actual}" == '0.0.0.0:9999' ]
 }
 
-@test "${kind}/admin: omitted when port is null" {
+@test "${kind}/admin: falls back to defaults when address and port are null" {
     cd "$(chart_dir)"
 
     local object=$((helm template \
         --set "server.kind=${kind}" \
+        --set 'server.admin.address=null' \
         --set 'server.admin.port=null' \
         --namespace default \
         --show-only ${template} \
@@ -833,9 +834,30 @@ release-namespace: {{ .Release.Namespace }}
         yq -o=json -I=0 '
             .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
             .command' |
-            jq -r -c 'if . == null then "no command" else index(["-T"]) end' |
+            jq -r -c '.[index(["-T", "127.0.0.1:6082"]) + 1]' |
             tee -a /dev/stderr)
-    [ "${actual}" == 'null' ]
+    [ "${actual}" == '127.0.0.1:6082' ]
+}
+
+@test "${kind}/admin: falls back to defaults when address and port are empty" {
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.admin.address=' \
+        --set 'server.admin.port=' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local actual=$(echo "$object" |
+        yq -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+            .command' |
+            jq -r -c '.[index(["-T", "127.0.0.1:6082"]) + 1]' |
+            tee -a /dev/stderr)
+    [ "${actual}" == '127.0.0.1:6082' ]
 }
 
 @test "${kind}/ttl: omitted when null" {
@@ -1032,54 +1054,66 @@ release-namespace: {{ .Release.Namespace }}
     [[ "$output" == *"'server.workDir' cannot be empty when 'server.agent.enabled' is set"* ]]
 }
 
-@test "${kind}/agent: fails with null admin port" {
-    skip_unless_enterprise
-    cd "$(chart_dir)"
-
-    run helm template \
-        --set "server.kind=${kind}" \
-        --set 'server.agent.enabled=true' \
-        --set 'server.admin.port=null' \
-        --namespace default \
-        --show-only ${template} \
-        .
-    [ "$status" -ne 0 ]
-    [[ "$output" == *"'server.admin.port' must be set when 'server.agent.enabled' is set"* ]]
-}
-
-@test "${kind}/agent: fails with empty admin port" {
-    skip_unless_enterprise
-    cd "$(chart_dir)"
-
-    run helm template \
-        --set "server.kind=${kind}" \
-        --set 'server.agent.enabled=true' \
-        --set 'server.admin.port=' \
-        --namespace default \
-        --show-only ${template} \
-        .
-    [ "$status" -ne 0 ]
-    [[ "$output" == *"'server.admin.port' must be set when 'server.agent.enabled' is set"* ]]
-}
-
-@test "${kind}/agent: null admin port is allowed when agent is disabled" {
+@test "${kind}/agent: falls back to default admin address and port when null" {
     skip_unless_enterprise
     cd "$(chart_dir)"
 
     local object=$((helm template \
         --set "server.kind=${kind}" \
-        --set 'server.agent.enabled=false' \
+        --set 'server.secret=hello-varnish' \
+        --set 'server.agent.enabled=true' \
+        --set 'server.admin.address=null' \
         --set 'server.admin.port=null' \
         --namespace default \
         --show-only ${template} \
         . || render_failed) |
         tee -a /dev/stderr)
 
-    local actual=$(echo "$object" |
+    local container=$(echo "$object" |
         yq -r -o=json -I=0 '
-            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-agent") | .name' |
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-agent")' |
             tee -a /dev/stderr)
-    [ "${actual}" == "" ]
+
+    local actual=$(echo "$container" |
+        yq -r -o=json -I=0 '.env[]? | select(.name == "VARNISH_CONTROLLER_VARNISH_ADMIN_HOST") | .value' |
+            tee -a /dev/stderr)
+    [ "${actual}" == "127.0.0.1" ]
+
+    local actual=$(echo "$container" |
+        yq -r -o=json -I=0 '.env[]? | select(.name == "VARNISH_CONTROLLER_VARNISH_ADMIN_PORT") | .value' |
+            tee -a /dev/stderr)
+    [ "${actual}" == "6082" ]
+}
+
+@test "${kind}/agent: falls back to default admin address and port when empty" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.secret=hello-varnish' \
+        --set 'server.agent.enabled=true' \
+        --set 'server.admin.address=' \
+        --set 'server.admin.port=' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local container=$(echo "$object" |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-agent")' |
+            tee -a /dev/stderr)
+
+    local actual=$(echo "$container" |
+        yq -r -o=json -I=0 '.env[]? | select(.name == "VARNISH_CONTROLLER_VARNISH_ADMIN_HOST") | .value' |
+            tee -a /dev/stderr)
+    [ "${actual}" == "127.0.0.1" ]
+
+    local actual=$(echo "$container" |
+        yq -r -o=json -I=0 '.env[]? | select(.name == "VARNISH_CONTROLLER_VARNISH_ADMIN_PORT") | .value' |
+            tee -a /dev/stderr)
+    [ "${actual}" == "6082" ]
 }
 
 @test "${kind}/extraListens: not configured by default" {

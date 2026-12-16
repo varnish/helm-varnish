@@ -304,9 +304,7 @@ Declares the Varnish container
 Composing the $varnishArgs list or arguments
 */}}
 {{- $varnishArgs := list "/usr/sbin/varnishd" "-F" }}
-{{- if include "varnish-common.isSet" .Values.server.admin.port }}
-  {{- $varnishArgs = concat $varnishArgs (list "-T" ( printf "%s:%v" .Values.server.admin.address .Values.server.admin.port )) }}
-{{- end }}
+{{- $varnishArgs = concat $varnishArgs (list "-T" (printf "%s:%s" (include "varnish-common.adminAddress" .) (include "varnish-common.adminPort" .))) }}
 {{- $wrappedDefaultVCL := "wrapped-default.vcl" }}
 {{- if not (empty .Values.server.vcls.routes) }}
   {{- $varnishArgs = concat $varnishArgs (list "-I" "/etc/varnish/vcls/cmds.cli" "-f" "") }}
@@ -788,9 +786,6 @@ Declares the Varnish Controller Agent container
 {{- if eq (include "varnish-common.workDir" .) "" }}
   {{- fail "'server.workDir' cannot be empty when 'server.agent.enabled' is set" }}
 {{- end }}
-{{- if not (include "varnish-common.isSet" .Values.server.admin.port) }}
-  {{- fail "'server.admin.port' must be set when 'server.agent.enabled' is set" }}
-{{- end }}
 - name: {{ .Chart.Name }}-agent
   {{- include "varnish-common.securityContext" (merge (dict "section" "server.agent") .) | nindent 2 }}
   {{- include "varnish-common.image" (merge (dict "image" .Values.server.agent.image) .) | nindent 2 }}
@@ -800,9 +795,9 @@ Declares the Varnish Controller Agent container
         fieldRef:
           fieldPath: status.podIP
     - name: VARNISH_CONTROLLER_VARNISH_ADMIN_HOST
-      value: {{ .Values.server.admin.address | quote }}
+      value: {{ include "varnish-common.adminAddress" . | quote }}
     - name: VARNISH_CONTROLLER_VARNISH_ADMIN_PORT
-      value: {{ .Values.server.admin.port | quote }}
+      value: {{ include "varnish-common.adminPort" . | quote }}
     - name: VARNISH_CONTROLLER_VARNISH_NAME
       value: {{ (include "varnish-common.workDir" .) | quote }}
     {{- if .Values.server.http.enabled }}

@@ -73,6 +73,22 @@ string. Unlike a plain "if", zero and false count as set.
 {{- end }}
 
 {{/*
+Returns the address of the Varnish management interface, falling back to
+"127.0.0.1" when 'server.admin.address' is null or empty.
+*/}}
+{{- define "varnish-common.adminAddress" -}}
+{{- if include "varnish-common.isSet" .Values.server.admin.address }}{{ .Values.server.admin.address }}{{ else }}127.0.0.1{{ end }}
+{{- end }}
+
+{{/*
+Returns the port of the Varnish management interface, falling back to 6082
+when 'server.admin.port' is null or empty.
+*/}}
+{{- define "varnish-common.adminPort" -}}
+{{- if include "varnish-common.isSet" .Values.server.admin.port }}{{ .Values.server.admin.port }}{{ else }}6082{{ end }}
+{{- end }}
+
+{{/*
 Sets up the Varnish image and its overrides (if any)
 */}}
 {{- define "varnish-common.image" }}
