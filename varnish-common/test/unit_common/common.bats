@@ -1497,6 +1497,109 @@ release-namespace: {{ .Release.Namespace }}
     [ "${actual}" == 'althttp=/tmp/varnish.sock' ]
 }
 
+@test "${kind}/extraListens: path entry adds -a name=/path and no containerPort" {
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.extraListens[0].name=sock' \
+        --set 'server.extraListens[0].path=/tmp/varnish.sock' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local container=$(echo "$object" |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'")' |
+            tee -a /dev/stderr)
+
+    local actual=$(echo "$container" |
+        yq -o=json -I=0 '.command' |
+            jq -r -c '.[index(["-a", "sock=/tmp/varnish.sock"]) + 1]' |
+            tee -a /dev/stderr)
+    [ "${actual}" == 'sock=/tmp/varnish.sock' ]
+
+    # A UNIX domain socket has no container port
+    local actual=$(echo "$container" |
+        yq -o=json -I=0 '.ports' |
+            jq -c 'map(.name)' |
+            tee -a /dev/stderr)
+    [ "${actual}" == '["http"]' ]
+
+    local actual=$(echo "$container" |
+        yq -o=json -I=0 '.ports' |
+            jq -c 'map(.containerPort)' |
+            tee -a /dev/stderr)
+    [ "${actual}" == '[6081]' ]
+}
+
+@test "${kind}/extraListens: mixed port and path entries render one container port" {
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.extraListens[0].name=proxy' \
+        --set 'server.extraListens[0].port=8088' \
+        --set 'server.extraListens[0].hostPort=8088' \
+        --set 'server.extraListens[1].name=sock' \
+        --set 'server.extraListens[1].path=/tmp/varnish.sock' \
+        --set 'server.extraListens[1].hostPort=9999' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local container=$(echo "$object" |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'")' |
+            tee -a /dev/stderr)
+
+    local actual=$(echo "$container" |
+        yq -o=json -I=0 '.ports' |
+            jq -c 'map(.name)' |
+            tee -a /dev/stderr)
+    [ "${actual}" == '["http","extra-proxy"]' ]
+
+    local actual=$(echo "$container" |
+        yq -o=json -I=0 '.ports' |
+            jq -c 'map(.containerPort)' |
+            tee -a /dev/stderr)
+    [ "${actual}" == '[6081,8088]' ]
+
+    # hostPort only applies to TCP listens: the one of the path entry is dropped
+    local actual=$(echo "$container" |
+        yq -o=json -I=0 '.ports' |
+            jq -c 'map(.hostPort)' |
+            tee -a /dev/stderr)
+    [ "${actual}" == '[null,8088]' ]
+
+    local actual=$(echo "$container" |
+        yq -o=json -I=0 '.command' |
+            jq -r -c '.[index(["-a", "proxy=:8088"]) + 1]' |
+            tee -a /dev/stderr)
+    [ "${actual}" == 'proxy=:8088' ]
+
+    local actual=$(echo "$container" |
+        yq -o=json -I=0 '.command' |
+            jq -r -c '.[index(["-a", "sock=/tmp/varnish.sock"]) + 1]' |
+            tee -a /dev/stderr)
+    [ "${actual}" == 'sock=/tmp/varnish.sock' ]
+}
+
+@test "${kind}/extraListens: path entry without name fails" {
+    cd "$(chart_dir)"
+
+    run helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.extraListens[0].path=/tmp/varnish.sock' \
+        --namespace default \
+        --show-only ${template} \
+        .
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"Name must be set in extraListens: 'server.extraListens[].name'"* ]]
+}
+
 @test "${kind}/extraEnvs: can be configured" {
     cd "$(chart_dir)"
 
