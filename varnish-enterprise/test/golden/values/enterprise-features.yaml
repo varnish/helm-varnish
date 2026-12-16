@@ -24,6 +24,7 @@ server:
     enabled: true
   agent:
     enabled: true
+    privateToken: golden-private-token
     persistence:
       enabled: true
     autoRemove:

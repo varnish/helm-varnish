@@ -4,7 +4,7 @@ load _helpers
 
 # The Varnish Cache chart shares its templates with the Varnish Enterprise
 # chart. These check that no Enterprise-only feature leaks into it.
-ENTERPRISE_ONLY='mse|license|cluster[-_.]|activedns|varnish-controller'
+ENTERPRISE_ONLY='mse|license|cluster[-_.]|activedns|varnish-controller|agent-credentials'
 
 @test "Flavor: Cache chart is flagged as cache" {
     cd "$(chart_dir)"
@@ -77,6 +77,20 @@ ENTERPRISE_ONLY='mse|license|cluster[-_.]|activedns|varnish-controller'
     done
 }
 
+@test "Flavor: no agent credentials Secret" {
+    cd "$(chart_dir)"
+
+    for kind in Deployment StatefulSet DaemonSet; do
+        local actual=$(helm template \
+            --set "server.kind=${kind}" \
+            --namespace default \
+            . 2>/dev/null |
+            yq -r 'select(.kind == "Secret") | .metadata.name' |
+            tee -a /dev/stderr)
+        [ "${actual}" == "" ]
+    done
+}
+
 @test "Flavor: rejects Enterprise-only values" {
     cd "$(chart_dir)"
 
@@ -85,6 +99,8 @@ ENTERPRISE_ONLY='mse|license|cluster[-_.]|activedns|varnish-controller'
         'server.mse.enabled=true' \
         'server.mse4.enabled=true' \
         'server.agent.enabled=true' \
+        'server.agent.privateToken=token' \
+        'server.agent.privateTokenFrom.name=my-secret' \
         'server.initAgent.enabled=true' \
         'server.licenseSecret=license' \
         'server.baseUrl=http://example.com'; do
