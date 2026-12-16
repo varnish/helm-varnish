@@ -54,6 +54,23 @@ Sets up Pod annotations
 {{- end }}
 {{- end }}
 {{- end }}
+{{- /*
+varnishd reads the license at startup only, and the file is mounted with
+subPath, which is never refreshed: the checksum of the license restarts the
+Pods on the first upgrade after the Secret changed. lookup returns nothing
+without a cluster (helm template, client-side dry runs), or when the Secret
+does not exist yet: no annotation then.
+*/}}
+{{- if and (include "varnish-common.isEnterprise" .) .Values.server.licenseSecret }}
+{{- $license := lookup "v1" "Secret" .Release.Namespace .Values.server.licenseSecret }}
+{{- $licenseData := "" }}
+{{- if $license }}
+{{- $licenseData = index ($license.data | default dict) "varnish-enterprise.lic" | default "" }}
+{{- end }}
+{{- if $licenseData }}
+{{- $checksum = (merge (dict (print "checksum/" $.Release.Name "-license") (sha256sum $licenseData)) $checksum) }}
+{{- end }}
+{{- end }}
 {{- include "varnish-common.toYamlField"
   (merge
     (dict

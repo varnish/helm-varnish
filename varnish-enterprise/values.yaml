@@ -185,6 +185,12 @@ server:
 
   # Sets the secret for using a varnish-enterprise.lic file.
   # See https://docs.varnish-software.com/varnish-helm/varnish-enterprise/installation/
+  #
+  # Varnish reads the license when it starts. When the Secret exists at install or upgrade time,
+  # a checksum of its `varnish-enterprise.lic` key is added to the Pod annotations, so the Pods
+  # restart on the first `helm upgrade` after the license changed. Between upgrades, or with
+  # tools that render the chart without access to the cluster (`helm template`, Argo CD), a
+  # renewed license needs `kubectl rollout restart`.
   licenseSecret:
 
   # Applies extra annotations to a workload. The value can be set as either an object or a template string.
