@@ -55,6 +55,22 @@ ENTERPRISE_ONLY='mse|license|cluster[-_.]|activedns|varnish-controller'
     done
 }
 
+@test "Flavor: no Varnish Controller agent variables" {
+    cd "$(chart_dir)"
+
+    for kind in Deployment StatefulSet DaemonSet; do
+        local object
+        object=$(helm template \
+            --set "server.kind=${kind}" \
+            --namespace default \
+            . 2>/dev/null)
+        echo "$object" >&2
+
+        local matches=$(echo "$object" | grep VARNISH_CONTROLLER_ || true)
+        [ -z "${matches}" ]
+    done
+}
+
 @test "Flavor: rejects Enterprise-only values" {
     cd "$(chart_dir)"
 

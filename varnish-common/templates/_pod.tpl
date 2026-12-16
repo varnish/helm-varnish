@@ -873,10 +873,11 @@ Declares the Varnish Controller Agent container
     {{- end }}
     {{- if not (empty .Values.server.baseUrl) }}
     - name: VARNISH_CONTROLLER_BASE_URL
-      value: "{{ .Values.server.baseUrl }}"
+      value: {{ .Values.server.baseUrl | quote }}
     {{- else }}
+    {{- $httpPort := toString .Values.server.http.port }}
     - name: VARNISH_CONTROLLER_BASE_URL
-      value: "http://$(VARNISH_CONTROLLER_VARNISH_HOST){{ if ne (toString .Values.server.http.port) "80" }}:{{ .Values.server.http.port }}{{ end }}"
+      value: {{ printf "http://$(VARNISH_CONTROLLER_VARNISH_HOST)%s" (ternary "" (printf ":%s" $httpPort) (eq $httpPort "80")) | quote }}
     {{- end }}
     {{- if not (empty .Values.server.agent.privateToken) }}
     - name: VARNISH_CONTROLLER_PRIVATE_TOKEN
