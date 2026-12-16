@@ -8,6 +8,8 @@ For Varnish Enterprise customers, please see [Varnish Enterprise Helm Chart](htt
 
 ## Usage
 
+The chart requires Kubernetes 1.23 or later.
+
 To install the chart as `release-name` in the current namespace:
 
 ```

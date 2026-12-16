@@ -175,3 +175,16 @@ scaleDown:
     [[ "$stderr" == *"'server.autoscaling.enabled' cannot be enabled when 'server.kind' is 'DaemonSet'"* ]]
     [[ "$output" != *"HorizontalPodAutoscaler"* ]]
 }
+
+@test "HorizontalPodAutoscaler: apiVersion is autoscaling/v2" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set 'server.autoscaling.enabled=true' \
+        --kube-version 1.23.0 \
+        --namespace default \
+        --show-only templates/hpa.yaml \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r '.apiVersion' | tee -a /dev/stderr)
+    [ "${actual}" == "autoscaling/v2" ]
+}
