@@ -5556,6 +5556,48 @@ release-namespace: to-be-override
     [[ "${actual}" == *"Either 'global.natsServer.internal.enabled' or 'global.natsServer.externalAddress' must be set"* ]]
 }
 
+@test "${kind}/agent/logLevel: no VARNISH_CONTROLLER_LOG with default values" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.agent.enabled=true' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    # Counting fails the test if the agent container is missing
+    local actual=$(echo "$object" |
+        yq -r '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-agent") |
+            [.env[]? | select(.name == "VARNISH_CONTROLLER_LOG")] | length' |
+            tee -a /dev/stderr)
+    [ "${actual}" == '0' ]
+}
+
+@test "${kind}/agent/logLevel: debug still sets VARNISH_CONTROLLER_LOG" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.agent.enabled=true' \
+        --set 'server.agent.logLevel=debug' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local actual=$(echo "$object" |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-agent") |
+            .env[]? | select(.name == "VARNISH_CONTROLLER_LOG")' |
+            tee -a /dev/stderr)
+    [ "${actual}" == '{"name":"VARNISH_CONTROLLER_LOG","value":"debug"}' ]
+}
+
 @test "${kind}/agent/logLevel: can be configured" {
     skip_unless_enterprise
     cd "$(chart_dir)"
