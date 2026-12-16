@@ -1077,6 +1077,18 @@ server:
 
   # An object that conforms to the Kubernetes [startupProbe](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#containers) definition
   # of a Container
+  #
+  # A probe takes one handler. Without one, the probe is a `tcpSocket` check on
+  # `server.http.port`. With `tcpSocket` or `httpGet`, the port is always
+  # `server.http.port`. An `exec` or `grpc` handler is rendered as given and does not
+  # need `server.http.enabled`.
+  # Setting more than one handler fails: keep one and remove the others. An `exec`,
+  # `grpc` or `tcpSocket` set to `null` is dropped. An `httpGet` key counts as soon as
+  # it is present: a bare `httpGet:`, `httpGet: null` and `httpGet: {}` all give an
+  # HTTP check on the path `/`. A values file can therefore not drop an `httpGet`
+  # set by an earlier one with `null`: remove it where it is set. A probe left with
+  # no handler and no other setting is not rendered, which is the case of the
+  # default `startupProbe`.
   # Availability: v1.1.0
   # Example:
   #   startupProbe:

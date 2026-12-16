@@ -254,33 +254,64 @@ volumes:
 {{- end }}
 
 {{/*
-Declares the probe for Varnish pod
+Declares a probe of the Varnish container. One handler per probe: more than one
+fails. exec and grpc are rendered as given. tcpSocket and httpGet target
+server.http.port, whatever port they set. Without a handler, the probe is a
+tcpSocket on that port. A null exec, grpc or tcpSocket is unset, and
+a probe holding nothing else is not rendered. An httpGet key counts as soon as
+it is present: "httpGet:" with no value is how 1.x values ask for an HTTP check
+on "/", so null cannot unset it.
 */}}
 {{- define "varnish-common.varnishPodProbe" }}
 {{- $section := default "server" .section }}
 {{- $probeName := .probeName }}
 {{- $probe := (get (get .Values $section) $probeName) }}
-{{- if and $probe (not (empty $probe)) }}
-{{- if not .Values.server.http.enabled }}
-{{- fail (print "HTTP support must be enabled to enable " $probeName ": 'server.http.enabled'") }}
+{{- $handlerNames := list "exec" "grpc" "tcpSocket" "httpGet" }}
+{{- $handlers := list }}
+{{- range $handlerNames }}
+  {{- if and $probe (hasKey $probe .) (or (eq . "httpGet") (not (kindIs "invalid" (get $probe .)))) }}
+    {{- $handlers = append $handlers . }}
+  {{- end }}
+{{- end }}
+{{- $settings := dict }}
+{{- if $probe }}
+  {{- $settings = omit $probe "exec" "grpc" "tcpSocket" "httpGet" }}
+{{- end }}
+{{- if or $handlers $settings }}
+{{- if gt (len $handlers) 1 }}
+  {{- fail (printf "'%s.%s' sets more than one handler (%s): keep one and remove the others" $section $probeName (join ", " $handlers)) }}
+{{- end }}
+{{- $handler := "tcpSocket" }}
+{{- if $handlers }}
+  {{- $handler = first $handlers }}
 {{- end }}
 {{- $probeName }}:
-  {{- if or (hasKey $probe "tcpSocket") (and (not (hasKey $probe "tcpSocket")) (not (hasKey $probe "httpGet"))) }}
+{{- if has $handler (list "exec" "grpc") }}
+  {{- toYaml (pick $probe $handler) | nindent 2 }}
+{{- else }}
+  {{- if not .Values.server.http.enabled }}
+  {{- fail (print "HTTP support must be enabled to enable " $probeName ": 'server.http.enabled'") }}
+  {{- end }}
+  {{- $port := .Values.server.http.port }}
+  {{- if eq $handler "tcpSocket" }}
   tcpSocket:
-    port: {{ .Values.server.http.port }}
-  {{- else if hasKey $probe "httpGet" }}
+    port: {{ $port }}
+  {{- else }}
+  {{- $httpGet := dict }}
+  {{- if kindIs "map" $probe.httpGet }}
+    {{- $httpGet = omit $probe.httpGet "port" }}
+  {{- end }}
+  {{- if not (hasKey $httpGet "path") }}
+    {{- $httpGet = set $httpGet "path" "/" }}
+  {{- end }}
   httpGet:
-    port: {{ .Values.server.http.port }}
-    {{- if or (empty $probe.httpGet) (not (hasKey $probe.httpGet "path")) }}
-    path: /
-    {{- else }}
-    {{- toYaml (omit $probe.httpGet "port") | nindent 4 -}}
-    {{ end }}
+    port: {{ $port }}
+    {{- toYaml $httpGet | nindent 4 }}
   {{- end }}
-  {{- $probeOptions := omit $probe "httpGet" "tcpSocket" }}
-  {{- if $probeOptions }}
-  {{- toYaml $probeOptions | nindent 2 }}
-  {{- end }}
+{{- end }}
+{{- with $settings }}
+  {{- toYaml . | nindent 2 }}
+{{- end }}
 {{- end }}
 {{- end }}
 
