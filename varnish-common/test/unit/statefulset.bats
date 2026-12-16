@@ -971,3 +971,108 @@ claim_labels() {
         --set 'server.agent.persistence.labels.tier=cache')
     [ "${actual}" = '{"app.kubernetes.io/name":"'"${chart}"'","app.kubernetes.io/instance":"release-name","tier":"cache"}' ]
 }
+
+@test "StatefulSet/serviceName: defaults to the fullname" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set 'server.kind=StatefulSet' \
+        --namespace default \
+        --show-only templates/statefulset.yaml \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r '.spec.serviceName' | tee -a /dev/stderr)
+
+    [ "${actual}" == "release-name-${chart}" ]
+}
+
+@test "StatefulSet/serviceName: empty value falls back to the fullname" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set 'server.kind=StatefulSet' \
+        --set-string 'server.serviceName=' \
+        --namespace default \
+        --show-only templates/statefulset.yaml \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r '.spec.serviceName' | tee -a /dev/stderr)
+
+    [ "${actual}" == "release-name-${chart}" ]
+}
+
+@test "StatefulSet/serviceName: can be configured" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set 'server.kind=StatefulSet' \
+        --set 'server.serviceName=release-name-peers' \
+        --namespace default \
+        --show-only templates/statefulset.yaml \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r '.spec.serviceName' | tee -a /dev/stderr)
+
+    [ "${actual}" == "release-name-peers" ]
+}
+
+@test "StatefulSet/serviceName: stays a string" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set 'server.kind=StatefulSet' \
+        --set-string 'server.serviceName=true' \
+        --namespace default \
+        --show-only templates/statefulset.yaml \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r '.spec.serviceName | tag + " " + .' | tee -a /dev/stderr)
+
+    [ "${actual}" == "!!str true" ]
+}
+
+@test "StatefulSet/serviceName: keeps the fullname when the Service is disabled" {
+    cd "$(chart_dir)"
+
+    # The field is immutable, so the default cannot follow server.service.enabled
+    # in 1.x: the name stays the same and no Service of that name is rendered.
+    local rendered=$(helm template \
+        --set 'server.kind=StatefulSet' \
+        --set 'server.service.enabled=false' \
+        --namespace default \
+        . || render_failed)
+
+    local actual=$(echo "${rendered}" | tee -a /dev/stderr |
+        yq -r 'select(.kind == "StatefulSet") | .spec.serviceName' | tee -a /dev/stderr)
+    [ "${actual}" == "release-name-${chart}" ]
+
+    local services=$(echo "${rendered}" |
+        yq -r 'select(.kind == "Service" and .metadata.name == "release-name-'"${chart}"'") | .metadata.name' |
+        tee -a /dev/stderr)
+    [ "${services}" == "" ]
+}
+
+@test "StatefulSet/serviceName: can be configured when the Service is disabled" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set 'server.kind=StatefulSet' \
+        --set 'server.service.enabled=false' \
+        --set 'server.serviceName=existing-headless' \
+        --namespace default \
+        --show-only templates/statefulset.yaml \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r '.spec.serviceName' | tee -a /dev/stderr)
+
+    [ "${actual}" == "existing-headless" ]
+}
+
+@test "StatefulSet/serviceName: is not rendered as a template" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set 'server.kind=StatefulSet' \
+        --set-json 'server.serviceName="{{ .Release.Name }}-peers"' \
+        --namespace default \
+        --show-only templates/statefulset.yaml \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r '.spec.serviceName' | tee -a /dev/stderr)
+
+    [ "${actual}" == "{{ .Release.Name }}-peers" ]
+}
