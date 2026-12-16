@@ -174,3 +174,15 @@ ENTERPRISE_ONLY='mse|license|cluster[-_.]|activedns|varnish-controller|agent-cre
         [[ "${actual}" != *varnish.com* ]]
     done
 }
+
+@test "Flavor: test hook uses the Varnish Cache image" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --namespace default \
+        --show-only templates/tests/test-connection.yaml \
+        . || render_failed) |
+        yq -r '.spec.containers[0].image' |
+        tee -a /dev/stderr)
+    [ "${actual}" == "docker.io/varnish:$(app_version)" ]
+}
