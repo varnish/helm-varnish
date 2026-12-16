@@ -640,10 +640,14 @@ server:
     enabled: false
 
     # Sets the number or percentage of pods that must be available after the eviction.
+    # 0 is a valid value. Only one of minAvailable and maxUnavailable can be set:
+    # leave the other one empty ("").
     # Type: string or number
     minAvailable: ""
 
     # Sets the number or percentage of pods that can be unavailable after the eviction.
+    # 0 is a valid value. Only one of minAvailable and maxUnavailable can be set:
+    # leave the other one empty ("").
     # Type: string or number
     maxUnavailable: ""
 
