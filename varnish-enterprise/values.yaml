@@ -1665,6 +1665,13 @@ server:
     autoRemove:
       # Enable automatic de-registering of Varnish Controller Agent during Pod rollout. The value can be
       # one of `none` (disabled), or `vcli` (use VCLI to perform de-registration).
+      #
+      # The VCLI sidecar starts without contacting Varnish Controller, so the Pod becomes ready
+      # even when the Controller API is unreachable. It logs in when the Pod stops: a wrong
+      # endpoint or credential only shows then, in the logs of the VCLI container (not with
+      # `server.shareProcessNamespace`, where the output of the removal is lost). The removal
+      # is given `server.terminationGracePeriodSeconds` minus 5 seconds (25 seconds when no
+      # grace period is set), after which the Pod stops without being removed.
       # Availability: v1.6.0
       method: none
 

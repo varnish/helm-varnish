@@ -136,3 +136,22 @@ ENTERPRISE_ONLY='mse|license|cluster[-_.]|activedns|varnish-controller|agent-cre
     [ "$status" -ne 0 ]
     [[ "$output" == *"'shutdown_delay' requires Varnish Enterprise"* ]]
 }
+
+@test "Flavor: no vcli container, terminationGracePeriodSeconds unchanged" {
+    cd "$(chart_dir)"
+
+    for kind in Deployment StatefulSet DaemonSet; do
+        local object=$((helm template \
+            --set "server.kind=${kind}" \
+            --set 'server.terminationGracePeriodSeconds=90' \
+            --namespace default \
+            . || render_failed) |
+            tee -a /dev/stderr)
+
+        if echo "$object" | grep -qi vcli; then false; fi
+
+        local actual=$(echo "$object" |
+            yq -r 'select(.kind == "'"${kind}"'") | .spec.template.spec.terminationGracePeriodSeconds')
+        [ "${actual}" == "90" ]
+    done
+}
