@@ -1,11 +1,13 @@
 {{- if .Values.server.ingress.enabled }}
-{{- if (not (and (.Values.server.service.http.enabled) (.Values.server.service.http.port))) }}
-{{ fail "HTTP service must be enabled in values to enable ingress: 'service.service.http.enabled'" }}
+{{- $tlsOnly := and (not .Values.server.http.enabled) .Values.server.tls.enabled }}
+{{- $headless := and (eq .Values.server.service.type "ClusterIP") (hasKey .Values.server.service "clusterIP") (eq .Values.server.service.clusterIP "None") }}
+{{- if not (or $tlsOnly (and (include "varnish-common.serviceHttpEnabled" .) .Values.server.service.http.port)) }}
+{{ fail "HTTP service must be enabled in values to enable ingress: 'server.service.http.enabled'" }}
 {{- end }}
 {{- $serviceName := include "varnish-common.fullname" . }}
-{{- $servicePort := .Values.server.service.http.port }}
-{{- if and (eq .Values.server.service.type "ClusterIP") (hasKey .Values.server.service "clusterIP") (eq .Values.server.service.clusterIP "None") }}
-{{- $servicePort = .Values.server.http.port }}
+{{- $servicePort := ternary .Values.server.http.port .Values.server.service.http.port $headless }}
+{{- if $tlsOnly }}
+{{- $servicePort = ternary .Values.server.tls.port .Values.server.service.https.port $headless }}
 {{- end }}
 {{- $pathType := .Values.server.ingress.pathType }}
 {{- $kubeVersion := .Capabilities.KubeVersion.Version }}
