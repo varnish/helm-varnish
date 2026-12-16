@@ -279,7 +279,8 @@ Sets up Pod labels
       "section" $section
       "fieldName" "labels"
       "fieldKey" "podLabels"
-      "extraFieldValues" (merge $extraLabels $defaultLabel))
+      "extraFieldValues" (merge $extraLabels $defaultLabel)
+      "protected" $defaultLabel)
     .) }}
 {{- end }}
 
