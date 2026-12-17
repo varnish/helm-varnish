@@ -301,3 +301,41 @@ spec:
                   app.kubernetes.io/name: varnish-enterprise
                   app.kubernetes.io/instance: golden
               topologyKey: kubernetes.io/hostname
+---
+# Source: varnish-enterprise/templates/tests/test-connection.yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: golden-varnish-enterprise-test-connection
+  labels:
+    helm.sh/chart: varnish-enterprise-CHART_VERSION
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: test-connection
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  serviceAccountName: golden-varnish-enterprise
+  automountServiceAccountToken: false
+  securityContext:
+    fsGroup: 999
+  containers:
+    - name: curl
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+      image: "quay.io/varnish-software/varnish-plus:APP_VERSION"
+      imagePullPolicy: IfNotPresent
+      command:
+        - sh
+        - -c
+        - |
+          i=0
+          until curl -sS -o /dev/null -w 'HTTP %{http_code}\n' --max-time 5 "$@"; do
+            i=$((i + 1))
+            [ "$i" -lt 30 ] || exit 1
+            sleep 2
+          done
+        - sh
+        - "http://golden-varnish-enterprise:80/"

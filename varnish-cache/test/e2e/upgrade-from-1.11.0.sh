@@ -2,8 +2,8 @@
 #
 # Checks that a running release made with the last published chart and default
 # values can be upgraded to the chart of this repository: helm upgrade alone,
-# nothing deleted by hand, and varnishd answers on its admin interface with
-# the secret generated in the Pod.
+# nothing deleted by hand, varnishd answers on its admin interface with the
+# secret generated in the Pod, and "helm test" passes.
 #
 # This uses the current kubectl context, and works in its own namespace. Pods
 # do start here: the cluster must be able to pull the Varnish Cache image, and
@@ -112,4 +112,20 @@ actual=$(kubectl exec "$pod" --namespace "$NAMESPACE" -c varnish-cache -- \
 actual=$(kubectl exec "$pod" --namespace "$NAMESPACE" -c varnish-cache -- \
   stat -c %a "$SECRET_FILE" 2>&1 || true)
 [ "$actual" = 644 ] || fail "mode of $SECRET_FILE" "644" "'$actual'"
+
+# The test Pod requests / through the Service: the default VCL has no reachable
+# backend, so Varnish answers 503, which is a pass.
+if ! actual=$(helm test "$RELEASE" --namespace "$NAMESPACE" --timeout 2m 2>&1); then
+  debug
+  kubectl logs "$DEPLOYMENT-test-connection" --namespace "$NAMESPACE" || true
+  fail "helm test" "a passing test" "'$actual'"
+fi
+# It is deleted once it passed, which can take until its grace period ends.
+for _ in $(seq 60); do
+  actual=$(get pod "$DEPLOYMENT-test-connection" --ignore-not-found -o name)
+  [ -n "$actual" ] || break
+  sleep 1
+done
+[ -z "$actual" ] || fail "test Pod is deleted once it passed" "nothing" "'$actual'"
+
 echo "PASS: upgrade of a running release with default values from $FROM_VERSION"

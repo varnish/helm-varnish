@@ -244,3 +244,41 @@ spec:
                   app.kubernetes.io/instance: golden
               topologyKey: kubernetes.io/hostname
       terminationGracePeriodSeconds: 120
+---
+# Source: varnish-cache/templates/tests/test-connection.yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: golden-varnish-cache-test-connection
+  labels:
+    helm.sh/chart: varnish-cache-CHART_VERSION
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: test-connection
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  serviceAccountName: golden-varnish-cache
+  automountServiceAccountToken: false
+  securityContext:
+    fsGroup: 1000
+  containers:
+    - name: curl
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      image: "docker.io/varnish:APP_VERSION"
+      imagePullPolicy: IfNotPresent
+      command:
+        - sh
+        - -c
+        - |
+          i=0
+          until curl -sS -o /dev/null -w 'HTTP %{http_code}\n' --max-time 5 "$@"; do
+            i=$((i + 1))
+            [ "$i" -lt 30 ] || exit 1
+            sleep 2
+          done
+        - sh
+        - "http://golden-varnish-cache:80/"
