@@ -10,14 +10,7 @@
 {{- $servicePort = ternary .Values.server.tls.port .Values.server.service.https.port $headless }}
 {{- end }}
 {{- $pathType := .Values.server.ingress.pathType }}
-{{- $kubeVersion := .Capabilities.KubeVersion.Version }}
-{{- if semverCompare ">= 1.19.0-0" $kubeVersion }}
 apiVersion: networking.k8s.io/v1
-{{- else if .Capabilities.APIVersions.Has "networking.k8s.io/v1beta1" }}
-apiVersion: networking.k8s.io/v1beta1
-{{- else }}
-apiVersion: extensions/v1beta1
-{{- end }}
 kind: Ingress
 metadata:
   name: {{ include "varnish-common.fullname" . }}
@@ -46,19 +39,12 @@ spec:
         paths:
           {{- range (.paths | default (list "/")) }}
           - path: {{ . }}
-            {{- if semverCompare ">= 1.19.0-0" $kubeVersion }}
             pathType: {{ $pathType }}
-            {{- end }}
             backend:
-              {{- if semverCompare ">= 1.19.0-0" $kubeVersion }}
               service:
                 name: {{ $serviceName }}
                 port:
                   number: {{ $servicePort }}
-              {{- else }}
-              serviceName: {{ $serviceName }}
-              servicePort: {{ $servicePort }}
-              {{- end }}
           {{- end }}
     {{- end }}
   {{- end }}

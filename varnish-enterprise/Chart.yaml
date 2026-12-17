@@ -3,6 +3,7 @@ apiVersion: v2
 name: varnish-enterprise
 description: Varnish Enterprise Helm chart
 type: application
+kubeVersion: ">=1.23.0-0"
 version: 1.12.0
 appVersion: 6.0.18r10
 maintainers:
