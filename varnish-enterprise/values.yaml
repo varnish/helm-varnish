@@ -1109,10 +1109,12 @@ server:
   # An object that conforms to the Kubernetes [startupProbe](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#containers) definition
   # of a Container
   #
-  # A probe takes one handler. Without one, the probe is a `tcpSocket` check on
-  # `server.http.port`. With `tcpSocket` or `httpGet`, the port is always
-  # `server.http.port`. When `server.http.enabled` is false, these probes target
-  # `server.tls.port` instead, and an `httpGet` probe defaults to `scheme: HTTPS`.
+  # A probe takes one handler. Without one, `startupProbe` and `readinessProbe`
+  # are a `tcpSocket` check on `server.http.port`, and `livenessProbe` runs
+  # `varnishadm ping`, see `server.livenessProbe`. With `tcpSocket` or `httpGet`,
+  # the port is always `server.http.port`. When `server.http.enabled` is false,
+  # these probes target `server.tls.port` instead, and an `httpGet` probe defaults
+  # to `scheme: HTTPS`.
   # An `exec` or `grpc` handler is rendered as given and needs no listener.
   # Setting more than one handler fails: keep one and remove the others. An `exec`,
   # `grpc` or `tcpSocket` set to `null` is dropped. An `httpGet` key counts as soon as
@@ -1140,6 +1142,19 @@ server:
   # of a Container.
   # See also [server.startupProbe.httpGet](https://docs.varnish-software.com/varnish-helm/varnish-enterprise/configurations/#serverstartupprobehttpget).
   # Availability: v1.2.0
+  #
+  # Without a handler, the probe is a TCP check: it tells that varnishd accepts
+  # connections, not that it serves requests. To detect a Varnish that accepts
+  # but does not serve, use `httpGet` against a route answered by the VCL:
+  #   readinessProbe:
+  #     httpGet:
+  #       path: /healthz
+  # with, in the VCL:
+  #   sub vcl_recv {
+  #       if (req.url == "/healthz") {
+  #           return (synth(200, "OK"));
+  #       }
+  #   }
   # Example:
   #   readinessProbe:
   #     httpGet:
@@ -1166,6 +1181,39 @@ server:
   # An object that conforms to the Kubernetes [livenessProbe](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#containers) definition
   # of a Container.
   # See also [server.startupProbe.httpGet](https://docs.varnish-software.com/varnish-helm/varnish-enterprise/configurations/#serverstartupprobehttpget).
+  #
+  # Without a handler, the probe runs `varnishadm ping` in the Varnish Enterprise
+  # container, with the `-n` given by `server.workDir`. It needs no listener, and
+  # fails when the varnishd manager process does not answer on its CLI within
+  # `timeoutSeconds`. That is the case when the manager hangs, and when the cache
+  # process is stuck and no longer answers the manager. A cache process that is
+  # stopped (`varnishadm stop`) does not fail it: `server.readinessProbe` then takes
+  # the Pod out of the Service. Any handler set here replaces this default.
+  #
+  # The ping does not tell that Varnish serves requests. A Varnish that accepts
+  # connections but answers none of them, for instance because all its worker
+  # threads are busy, still answers the ping, and still passes the TCP check of the
+  # default `server.readinessProbe`: no default probe detects it. Set the `httpGet`
+  # readiness probe shown in `server.readinessProbe` to take such a Pod out of the
+  # Service.
+  #
+  # The manager runs one CLI command at a time, so the probe also fails for as long
+  # as another command runs, while Varnish serves requests: a `vcl.load` with a long
+  # compilation, for instance under a low CPU limit, or with a slow `vcl_init`. This
+  # is why `failureThreshold` defaults to 7: with `periodSeconds: 10`, the container
+  # is restarted after a bit more than a minute without an answer, which is longer
+  # than the manager waits for the cache process (`cli_timeout`, 60 seconds by
+  # default). Raise `failureThreshold` when `cli_timeout` is raised or when a CLI
+  # command can take longer than that.
+  #
+  # Set `tcpSocket: {}` to get the TCP check that charts before 1.12.0 used, which
+  # does not depend on the CLI. Do so when the image has no `varnishadm` or no
+  # `/bin/sh`. That TCP check is also the default when `server.command` is set or
+  # when `server.extraArgs` holds a `-n`, as the chart then does not know the
+  # working directory of varnishd, when `server.extraArgs` holds `-T none`, as
+  # varnishd then has no CLI listener, and when `tcpSocket` is set without a value.
+  # An `httpGet` check against a route that needs a backend is not advised here: a
+  # backend outage would restart the Pods.
   # Example:
   #   livenessProbe:
   #     httpGet:
@@ -1187,7 +1235,7 @@ server:
     successThreshold: 1
 
     # Sets the consecutive failures until a probe is considered a failure.
-    failureThreshold: 3
+    failureThreshold: 7
 
   # An object that conforms to the Kubernetes [resources](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#containers)
   # definition of a Container. This configuration can be used to limit resources consumed

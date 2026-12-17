@@ -93,6 +93,14 @@ actual=$(get deployment "$DEPLOYMENT" -o json |
     | .command | .[index("-S") + 1]')
 [ "$actual" = "$SECRET_FILE" ] ||
   fail "case 1: varnishd reads the generated secret" "$SECRET_FILE" "'$actual'"
+# Pods do not start here: the Varnish Cache chart has the same probe, and runs it.
+actual=$(get deployment "$DEPLOYMENT" -o json |
+  jq -c '.spec.template.spec.containers[]
+    | select(.name == "varnish-enterprise")
+    | .livenessProbe.exec.command')
+expected='["/bin/sh","-c","exec varnishadm -n \"$VARNISH_WORKDIR\" ping"]'
+[ "$actual" = "$expected" ] ||
+  fail "case 1: default liveness probe" "$expected" "'$actual'"
 echo "PASS: case 1: upgrade of a Deployment with default values from $FROM_VERSION"
 
 # Case 2: a StatefulSet with MSE4 and agent persistence. The claim templates

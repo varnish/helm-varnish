@@ -298,8 +298,14 @@ Declares a probe of the Varnish container. One handler per probe: more than one
 fails. exec and grpc are rendered as given. tcpSocket and httpGet target
 server.http.port, or server.tls.port when HTTP is disabled, whatever port they
 set. On the TLS port, httpGet defaults to scheme HTTPS. Without a handler, the
-probe is a tcpSocket on that port. A null exec, grpc or tcpSocket is unset, and
-a probe holding nothing else is not rendered. An httpGet key counts as soon as
+probe is a tcpSocket on that port, except server.livenessProbe, which runs
+varnishadm ping against the varnishd working directory. It stays a tcpSocket
+when server.command is set or server.extraArgs holds a -n, as the chart then
+does not know which -n varnishd runs with, and when the probe has a tcpSocket
+key, even null: "tcpSocket:" with no value asked for the TCP check before the
+default changed. Kubernetes does not expand $(VAR) in a probe command, so a
+shell reads VARNISH_WORKDIR. A null exec, grpc or tcpSocket is unset, and a
+probe holding nothing else is not rendered. An httpGet key counts as soon as
 it is present: "httpGet:" with no value is how 1.x values ask for an HTTP check
 on "/", so null cannot unset it.
 */}}
@@ -318,6 +324,27 @@ on "/", so null cannot unset it.
 {{- if $probe }}
   {{- $settings = omit $probe "exec" "grpc" "tcpSocket" "httpGet" }}
 {{- end }}
+{{- $defaultExec := and (not $handlers) (eq $section "server") (eq $probeName "livenessProbe") (not .Values.server.command) }}
+{{- if and $defaultExec $probe (hasKey $probe "tcpSocket") }}
+  {{- $defaultExec = false }}
+{{- end }}
+{{- if $defaultExec }}
+  {{- $extraArgs := .Values.server.extraArgs }}
+  {{- if kindIs "string" $extraArgs }}
+    {{- $extraArgs = regexSplit "\\s+" (trim $extraArgs) -1 }}
+  {{- end }}
+  {{- if kindIs "slice" $extraArgs }}
+    {{- range $extraArgs }}
+      {{- if hasPrefix "-n" (toString .) }}
+        {{- $defaultExec = false }}
+      {{- end }}
+    {{- end }}
+    {{- /* "-T none": varnishd has no CLI listener for varnishadm to connect to */}}
+    {{- if regexMatch "(^| )-T ?none( |$)" (join " " $extraArgs) }}
+      {{- $defaultExec = false }}
+    {{- end }}
+  {{- end }}
+{{- end }}
 {{- if or $handlers $settings }}
 {{- if gt (len $handlers) 1 }}
   {{- fail (printf "'%s.%s' sets more than one handler (%s): keep one and remove the others" $section $probeName (join ", " $handlers)) }}
@@ -327,7 +354,18 @@ on "/", so null cannot unset it.
   {{- $handler = first $handlers }}
 {{- end }}
 {{- $probeName }}:
-{{- if has $handler (list "exec" "grpc") }}
+{{- if $defaultExec }}
+  exec:
+    command:
+    {{- if eq (include "varnish-common.workDir" .) "" }}
+      - varnishadm
+      - ping
+    {{- else }}
+      - /bin/sh
+      - -c
+      - exec varnishadm -n "$VARNISH_WORKDIR" ping
+    {{- end }}
+{{- else if has $handler (list "exec" "grpc") }}
   {{- toYaml (pick $probe $handler) | nindent 2 }}
 {{- else }}
   {{- $port := include "varnish-common.probePort" . }}

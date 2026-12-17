@@ -586,6 +586,7 @@ EOF
         --set 'server.startupProbe.initialDelaySeconds=5' \
         --set 'server.readinessProbe.initialDelaySeconds=5' \
         --set 'server.livenessProbe.initialDelaySeconds=5' \
+        --set-json 'server.livenessProbe.tcpSocket={}' \
         --namespace default \
         --show-only ${template} \
         . || render_failed) |
@@ -827,13 +828,33 @@ EOF
     [[ "${actual}" == *"'server.readinessProbe' needs a listener to probe"* ]]
 }
 
-@test "${kind}/http: cannot be disabled without disabling livenessProbe" {
+@test "${kind}/http: can be disabled with the default livenessProbe" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.workDir=-' \
+        --set 'server.http.enabled=false' \
+        --set 'server.readinessProbe=' \
+        --set 'server.service.enabled=false' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+            .livenessProbe | pick(["exec","tcpSocket","httpGet"])' | tee -a /dev/stderr)
+
+    [ "${actual}" == '{"exec":{"command":["/bin/sh","-c","exec varnishadm -n \"$VARNISH_WORKDIR\" ping"]}}' ]
+}
+
+@test "${kind}/http: disabling it with a tcpSocket livenessProbe needs a listener" {
     cd "$(chart_dir)"
 
     local actual=$((helm template \
         --set "server.kind=${kind}" \
         --set 'server.http.enabled=false' \
         --set 'server.readinessProbe=' \
+        --set-json 'server.livenessProbe.tcpSocket={}' \
         --set 'server.service.enabled=false' \
         --namespace default \
         --show-only ${template} \
@@ -1057,6 +1078,7 @@ EOF
         --set 'server.tls.enabled=true' \
         --set 'server.tls.port=8443' \
         --set 'server.startupProbe.periodSeconds=5' \
+        --set-json 'server.livenessProbe.tcpSocket={}' \
         --namespace default \
         --show-only ${template} \
         . || render_failed) | tee -a /dev/stderr |
@@ -3309,6 +3331,7 @@ vcl.use vcl_main
 
     local actual=$((helm template \
         --set "server.kind=${kind}" \
+        --set 'server.workDir=-' \
         --set 'server.livenessProbe.initialDelaySeconds=10' \
         --set 'server.livenessProbe.periodSeconds=20' \
         --set 'server.livenessProbe.timeoutSeconds=2' \
@@ -3321,7 +3344,377 @@ vcl.use vcl_main
             .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
             .livenessProbe' | tee -a /dev/stderr)
 
-    [ "${actual}" == '{"tcpSocket":{"port":6081},"failureThreshold":6,"initialDelaySeconds":10,"periodSeconds":20,"successThreshold":2,"timeoutSeconds":2}' ]
+    [ "${actual}" == '{"exec":{"command":["/bin/sh","-c","exec varnishadm -n \"$VARNISH_WORKDIR\" ping"]},"failureThreshold":6,"initialDelaySeconds":10,"periodSeconds":20,"successThreshold":2,"timeoutSeconds":2}' ]
+}
+
+@test "${kind}/livenessProbe: default is varnishadm ping" {
+    cd "$(chart_dir)"
+
+    # server.workDir defaults to the Pod name in varnish-enterprise, and to
+    # nothing in varnish-cache
+    local expected='{"exec":{"command":["varnishadm","ping"]}}'
+    if [ "${chart}" == "varnish-enterprise" ]; then
+        expected='{"exec":{"command":["/bin/sh","-c","exec varnishadm -n \"$VARNISH_WORKDIR\" ping"]}}'
+    fi
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+            .livenessProbe' | tee -a /dev/stderr)
+
+    [ "${actual}" == "${expected%\}},\"failureThreshold\":7,\"initialDelaySeconds\":30,\"periodSeconds\":10,\"successThreshold\":1,\"timeoutSeconds\":5}" ]
+}
+
+@test "${kind}/livenessProbe: default uses the Pod name with server.workDir=-" {
+    cd "$(chart_dir)"
+
+    local container=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.workDir=-' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'")' |
+            tee -a /dev/stderr)
+
+    local actual=$(echo "$container" |
+        yq -r -o=json -I=0 '.livenessProbe | pick(["exec","tcpSocket","httpGet"])' | tee -a /dev/stderr)
+    [ "${actual}" == '{"exec":{"command":["/bin/sh","-c","exec varnishadm -n \"$VARNISH_WORKDIR\" ping"]}}' ]
+
+    local actual=$(echo "$container" |
+        yq -r -o=json -I=0 '.livenessProbe.timeoutSeconds' | tee -a /dev/stderr)
+    [ "${actual}" == '5' ]
+
+    local actual=$(echo "$container" |
+        yq -r -o=json -I=0 '[.env[] | select(.name == "VARNISH_WORKDIR")]' | tee -a /dev/stderr)
+    [ "${actual}" == '[{"name":"VARNISH_WORKDIR","valueFrom":{"fieldRef":{"fieldPath":"metadata.name"}}}]' ]
+}
+
+@test "${kind}/livenessProbe: default uses the env var for a fixed server.workDir" {
+    cd "$(chart_dir)"
+
+    local container=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.workDir=foo' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'")' |
+            tee -a /dev/stderr)
+
+    local actual=$(echo "$container" |
+        yq -r -o=json -I=0 '.livenessProbe | pick(["exec","tcpSocket","httpGet"])' | tee -a /dev/stderr)
+    [ "${actual}" == '{"exec":{"command":["/bin/sh","-c","exec varnishadm -n \"$VARNISH_WORKDIR\" ping"]}}' ]
+
+    local actual=$(echo "$container" |
+        yq -r -o=json -I=0 '[.env[] | select(.name == "VARNISH_WORKDIR")]' | tee -a /dev/stderr)
+    [ "${actual}" == '[{"name":"VARNISH_WORKDIR","value":"foo"}]' ]
+}
+
+@test "${kind}/livenessProbe: default is a plain varnishadm ping without server.workDir" {
+    cd "$(chart_dir)"
+
+    local container=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.workDir=' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'")' |
+            tee -a /dev/stderr)
+
+    local actual=$(echo "$container" |
+        yq -r -o=json -I=0 '.livenessProbe | pick(["exec","tcpSocket","httpGet"])' | tee -a /dev/stderr)
+    [ "${actual}" == '{"exec":{"command":["varnishadm","ping"]}}' ]
+}
+
+@test "${kind}/readinessProbe: default is tcpSocket on the HTTP port" {
+    cd "$(chart_dir)"
+
+    local container=$((helm template \
+        --set "server.kind=${kind}" \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'")' |
+            tee -a /dev/stderr)
+
+    local actual=$(echo "$container" |
+        yq -r -o=json -I=0 '.readinessProbe | pick(["exec","tcpSocket","httpGet"])' | tee -a /dev/stderr)
+    [ "${actual}" == '{"tcpSocket":{"port":6081}}' ]
+
+    local actual=$(echo "$container" |
+        yq -r -o=json -I=0 '.startupProbe' | tee -a /dev/stderr)
+    [ "${actual}" == 'null' ]
+}
+
+@test "${kind}/startupProbe: default handler is tcpSocket on the HTTP port" {
+    cd "$(chart_dir)"
+
+    local container=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.startupProbe.periodSeconds=5' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'")' |
+            tee -a /dev/stderr)
+
+    local actual=$(echo "$container" |
+        yq -r -o=json -I=0 '.startupProbe | pick(["exec","tcpSocket","httpGet"])' | tee -a /dev/stderr)
+    [ "${actual}" == '{"tcpSocket":{"port":6081}}' ]
+}
+
+@test "${kind}/livenessProbe: httpGet replaces the default exec" {
+    cd "$(chart_dir)"
+
+    local container=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.livenessProbe.httpGet.path=/health' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'")' |
+            tee -a /dev/stderr)
+
+    local actual=$(echo "$container" |
+        yq -r -o=json -I=0 '.livenessProbe | pick(["exec","tcpSocket","httpGet"])' | tee -a /dev/stderr)
+    [ "${actual}" == '{"httpGet":{"port":6081,"path":"/health"}}' ]
+}
+
+@test "${kind}/livenessProbe: an empty tcpSocket gives the TCP check" {
+    cd "$(chart_dir)"
+
+    local container=$((helm template \
+        --set "server.kind=${kind}" \
+        --set-json 'server.livenessProbe.tcpSocket={}' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'")' |
+            tee -a /dev/stderr)
+
+    local actual=$(echo "$container" |
+        yq -r -o=json -I=0 '.livenessProbe | pick(["exec","tcpSocket","httpGet"])' | tee -a /dev/stderr)
+    [ "${actual}" == '{"tcpSocket":{"port":6081}}' ]
+}
+
+@test "${kind}/livenessProbe: a user exec replaces the default exec" {
+    cd "$(chart_dir)"
+
+    local container=$((helm template \
+        --set "server.kind=${kind}" \
+        --set-string 'server.livenessProbe.exec.command[0]=true' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'")' |
+            tee -a /dev/stderr)
+
+    local actual=$(echo "$container" |
+        yq -r -o=json -I=0 '.livenessProbe | pick(["exec","tcpSocket","httpGet"])' | tee -a /dev/stderr)
+    [ "${actual}" == '{"exec":{"command":["true"]}}' ]
+}
+
+@test "${kind}/livenessProbe: default stays tcpSocket with server.command" {
+    cd "$(chart_dir)"
+
+    local container=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.command[0]=/usr/sbin/varnishd' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'")' |
+            tee -a /dev/stderr)
+
+    local actual=$(echo "$container" |
+        yq -r -o=json -I=0 '.livenessProbe | pick(["exec","tcpSocket","httpGet"])' | tee -a /dev/stderr)
+    [ "${actual}" == '{"tcpSocket":{"port":6081}}' ]
+}
+
+@test "${kind}/livenessProbe: default stays tcpSocket with -n in a server.extraArgs list" {
+    cd "$(chart_dir)"
+
+    local container=$((helm template \
+        --set "server.kind=${kind}" \
+        --set-json 'server.extraArgs=["-p","thread_pools=1","-n","/tmp/own"]' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'")' |
+            tee -a /dev/stderr)
+
+    local actual=$(echo "$container" |
+        yq -r -o=json -I=0 '.livenessProbe | pick(["exec","tcpSocket","httpGet"])' | tee -a /dev/stderr)
+    [ "${actual}" == '{"tcpSocket":{"port":6081}}' ]
+}
+
+@test "${kind}/livenessProbe: default stays tcpSocket with a glued -n in a server.extraArgs list" {
+    cd "$(chart_dir)"
+
+    local container=$((helm template \
+        --set "server.kind=${kind}" \
+        --set-json 'server.extraArgs=["-n/tmp/own"]' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'")' |
+            tee -a /dev/stderr)
+
+    local actual=$(echo "$container" |
+        yq -r -o=json -I=0 '.livenessProbe | pick(["exec","tcpSocket","httpGet"])' | tee -a /dev/stderr)
+    [ "${actual}" == '{"tcpSocket":{"port":6081}}' ]
+}
+
+@test "${kind}/livenessProbe: default stays tcpSocket with -n in a server.extraArgs string" {
+    cd "$(chart_dir)"
+
+    local container=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.extraArgs=-p thread_pools=1 -n /tmp/own' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'")' |
+            tee -a /dev/stderr)
+
+    local actual=$(echo "$container" |
+        yq -r -o=json -I=0 '.livenessProbe | pick(["exec","tcpSocket","httpGet"])' | tee -a /dev/stderr)
+    [ "${actual}" == '{"tcpSocket":{"port":6081}}' ]
+}
+
+@test "${kind}/livenessProbe: default stays tcpSocket when server.extraArgs disables the CLI listener" {
+    cd "$(chart_dir)"
+
+    # varnishd -T none serves requests, and varnishadm has nothing to connect to.
+    local args
+    for args in '["-T","none"]' '["-Tnone"]' '"-p foo=bar -T none"'; do
+        local container=$((helm template \
+            --set "server.kind=${kind}" \
+            --set-json 'server.admin.port=null' \
+            --set-json "server.extraArgs=${args}" \
+            --namespace default \
+            --show-only ${template} \
+            . || render_failed) | tee -a /dev/stderr |
+            yq -r -o=json -I=0 '
+                .spec.template.spec.containers[]? | select(.name == "'"${chart}"'")' |
+                tee -a /dev/stderr)
+
+        local actual=$(echo "$container" |
+            yq -r -o=json -I=0 '.livenessProbe | pick(["exec","tcpSocket","httpGet"])' | tee -a /dev/stderr)
+        [ "${actual}" == '{"tcpSocket":{"port":6081}}' ]
+    done
+
+    # Another -T keeps the CLI listener, and varnishadm finds it through -n.
+    local container=$((helm template \
+        --set "server.kind=${kind}" \
+        --set-json 'server.extraArgs=["-T","127.0.0.1:7000"]' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'")' |
+            tee -a /dev/stderr)
+
+    local actual=$(echo "$container" |
+        yq -r -o=json -I=0 '.livenessProbe | has("exec")' | tee -a /dev/stderr)
+    [ "${actual}" == "true" ]
+}
+
+@test "${kind}/livenessProbe: default stays varnishadm ping with server.extraArgs without -n" {
+    cd "$(chart_dir)"
+
+    local container=$((helm template \
+        --set "server.kind=${kind}" \
+        --set-json 'server.extraArgs=["-p","thread_pools=1","-i","name"]' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'")' |
+            tee -a /dev/stderr)
+
+    local actual=$(echo "$container" |
+        yq -r -o=json -I=0 '.livenessProbe | pick(["exec","tcpSocket","httpGet"])' | tee -a /dev/stderr)
+    [[ "${actual}" == '{"exec":{"command":['*'ping'*']}}' ]]
+}
+
+@test "${kind}/livenessProbe: default stays varnishadm ping with a server.extraArgs string without -n" {
+    cd "$(chart_dir)"
+
+    local container=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.extraArgs=-p thread_pools=1 -i name' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'")' |
+            tee -a /dev/stderr)
+
+    local actual=$(echo "$container" |
+        yq -r -o=json -I=0 '.livenessProbe | pick(["exec","tcpSocket","httpGet"])' | tee -a /dev/stderr)
+    [[ "${actual}" == '{"exec":{"command":['*'ping'*']}}' ]]
+}
+
+@test "${kind}/livenessProbe: a tcpSocket without a value gives the TCP check" {
+    cd "$(chart_dir)"
+
+    # how a values file written for 1.11.0 could ask for the TCP check
+    local values="${BATS_TEST_TMPDIR}/values.yaml"
+    printf 'server:\n  livenessProbe:\n    tcpSocket:\n' > "${values}"
+
+    local container=$((helm template \
+        --set "server.kind=${kind}" \
+        -f "${values}" \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'")' |
+            tee -a /dev/stderr)
+
+    local actual=$(echo "$container" |
+        yq -r -o=json -I=0 '.livenessProbe | pick(["exec","tcpSocket","httpGet"])' | tee -a /dev/stderr)
+    [ "${actual}" == '{"tcpSocket":{"port":6081}}' ]
+}
+
+@test "${kind}/livenessProbe: the default outlasts a CLI command bound by cli_timeout" {
+    cd "$(chart_dir)"
+
+    # varnishadm ping is not answered while the manager runs another CLI
+    # command, and the manager waits up to cli_timeout (60 seconds by default)
+    # for the cache process. A command starting with a probe makes that probe
+    # and the following ones fail: the last failure that restarts the container
+    # must come after cli_timeout.
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+            .livenessProbe | (.failureThreshold - 1) * .periodSeconds + .timeoutSeconds' |
+            tee -a /dev/stderr)
+
+    [ "${actual}" -gt 60 ]
 }
 
 @test "${kind}/livenessProbe: can be configured as httpGet" {
@@ -3536,11 +3929,12 @@ vcl.use vcl_main
     [ "${actual}" == '{"httpGet":{"port":6081,"path":"/healthz"}}' ]
 }
 
-@test "${kind}/livenessProbe: a null exec falls back to tcpSocket" {
+@test "${kind}/livenessProbe: a null exec gives the default probe" {
     cd "$(chart_dir)"
 
     local actual=$((helm template \
         --set "server.kind=${kind}" \
+        --set 'server.workDir=-' \
         --set-json 'server.livenessProbe={"exec":null}' \
         --namespace default \
         --show-only ${template} \
@@ -3549,7 +3943,7 @@ vcl.use vcl_main
             .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
             .livenessProbe | pick(["exec","tcpSocket"])' | tee -a /dev/stderr)
 
-    [ "${actual}" == '{"tcpSocket":{"port":6081}}' ]
+    [ "${actual}" == '{"exec":{"command":["/bin/sh","-c","exec varnishadm -n \"$VARNISH_WORKDIR\" ping"]}}' ]
 }
 
 @test "${kind}/readinessProbe: a null httpGet next to another handler fails" {
