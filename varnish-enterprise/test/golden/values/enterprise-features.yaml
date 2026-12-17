@@ -28,7 +28,6 @@ server:
       enabled: true
     autoRemove:
       method: vcli
-  secret: s3cr3t
 cluster:
   enabled: true
   secretName: cluster-token
