@@ -1136,15 +1136,35 @@ An object that conforms to the Kubernetes [tolerations][k8s-pod-v1-pods] definit
 - Default (template string):
     ```string
     podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          podAffinityTerm:
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: {{ include "varnish-common.name" . }}
+                app.kubernetes.io/instance: {{ .Release.Name }}
+            topologyKey: kubernetes.io/hostname
+    ```
+
+This configuration is used to fine-grain control the scheduling of the Pod. By default, the scheduler prefers to run each Varnish Cache Pod on a different node, and puts two Pods on the same node when it has no other choice. To disable this behavior, set to empty string (""). The value can be set as either an object or a template string.
+
+To require one Pod per node:
+
+```yaml
+server:
+  affinity: |
+    podAntiAffinity:
       requiredDuringSchedulingIgnoredDuringExecution:
         - labelSelector:
             matchLabels:
               app.kubernetes.io/name: {{ include "varnish-common.name" . }}
               app.kubernetes.io/instance: {{ .Release.Name }}
           topologyKey: kubernetes.io/hostname
-    ```
+```
 
-This configuration is used to fine-grain control the scheduling of the Pod. By default, this is set to ensure all Varnish Cache Pods are always run in a different node. To disable this behavior, set to empty string (""). The value can be set as either an object or a template string.
+A Pod that cannot get a node of its own then stays Pending. This includes the surge Pod of a Deployment rolling update when there are as many replicas as nodes: with fewer than four replicas the default strategy removes no old Pod first, so the rollout stalls unless `server.strategy` sets `rollingUpdate.maxUnavailable` to 1 or more, or a spare node exists.
+
+Charts before 1.12.0 required one Pod per node by default. The Pods of a release made with one of them keep that rule until they are replaced, and the scheduler applies it to the Pods that would join them on their node. The first upgrade of such a release is therefore still a rollout under the constraint above: the preferred default takes effect from the rollout after it.
 
 **server.topologySpreadConstraints**
 
