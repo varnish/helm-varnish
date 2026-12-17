@@ -4145,6 +4145,33 @@ requests:
     [[ "${actual}" == *"'server.topologySpreadConstraints' entries must be objects, got: <nil>"* ]]
 }
 
+@test "${kind}/affinity: default is a preferred anti-affinity" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '.spec.template.spec.affinity' | tee -a /dev/stderr)
+
+    [ "${actual}" == '{"podAntiAffinity":{"preferredDuringSchedulingIgnoredDuringExecution":[{"weight":100,"podAffinityTerm":{"labelSelector":{"matchLabels":{"app.kubernetes.io/name":"'"${chart}"'","app.kubernetes.io/instance":"release-name"}},"topologyKey":"kubernetes.io/hostname"}}]}}' ]
+}
+
+@test "${kind}/affinity: empty string disables it" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.affinity=' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r '.spec.template.spec | has("affinity")' | tee -a /dev/stderr)
+
+    [ "${actual}" == "false" ]
+}
+
 @test "${kind}/affinity: can be configured" {
     cd "$(chart_dir)"
 
@@ -4160,7 +4187,7 @@ requests:
     [ "${actual}" == '{"podAntiAffinity":{"requiredDuringSchedulingIgnoredDuringExecution":[{"labelSelector":{"matchLabels":{"foo":"bar"}},"topologyKey":"kubernetes.io/hostname"}]}}' ]
 }
 
-@test "${kind}/affinity: can be configured as templated string" {
+@test "${kind}/affinity: a user-provided required block is rendered as given" {
     cd "$(chart_dir)"
 
     local affinity='

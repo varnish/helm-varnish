@@ -265,12 +265,14 @@ spec:
           name: golden-cmdfile
       affinity:
         podAntiAffinity:
-          requiredDuringSchedulingIgnoredDuringExecution:
-            - labelSelector:
-                matchLabels:
-                  app.kubernetes.io/name: golden
-                  app.kubernetes.io/instance: golden
-              topologyKey: kubernetes.io/hostname
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: golden
+                    app.kubernetes.io/instance: golden
+                topologyKey: kubernetes.io/hostname
 ---
 # Source: varnish-enterprise/templates/hpa.yaml
 apiVersion: autoscaling/v2
