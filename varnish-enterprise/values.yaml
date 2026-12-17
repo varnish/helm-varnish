@@ -527,6 +527,16 @@ server:
     #     configFile: "files/mse.cfg"
     configFile: ""
 
+    # Note: Kubernetes does not allow changing the volume claim templates of an
+    # existing StatefulSet. To change `enabled`, `storageSize`,
+    # `storageClassName`, `accessModes`, `labels` or `annotations` below after
+    # the first install, delete the StatefulSet while keeping its pods and
+    # volumes, then upgrade:
+    #     kubectl delete statefulset <name> --cascade=orphan
+    #     helm upgrade ...
+    # Existing volumes are not changed by this: they keep their size, and must
+    # be expanded separately before raising `storageSize`.
+    # The same is needed once when upgrading from a chart older than v1.11.2.
     persistence:
       # Enables MSE persistence mode using [PersistentVolumes](https://kubernetes.io/docs/concepts/storage/persistent-volumes/).
       # This configuration is only available when `server.kind` is set to StatefulSet. See the
@@ -557,11 +567,15 @@ server:
       # Type: object or template string
       # Sets the extra labels for Persistence Volume Claim for MSE.
       # Can be set as a templated string.
+      # The result must not depend on the chart or Varnish version (`.Chart.Version`,
+      # `.Chart.AppVersion`, image tags...), as it cannot be updated by `helm upgrade`.
       labels: {}
 
       # Type: object or template string
       # Sets the extra annotations for Persistence Volume Claim for MSE.
       # Can be set as a templated string.
+      # The result must not depend on the chart or Varnish version (`.Chart.Version`,
+      # `.Chart.AppVersion`, image tags...), as it cannot be updated by `helm upgrade`.
       annotations: {}
 
       # Type: array of strings
@@ -602,6 +616,16 @@ server:
     #     configFile: "files/mse4.cfg"
     configFile: ""
 
+    # Note: Kubernetes does not allow changing the volume claim templates of an
+    # existing StatefulSet. To change `enabled`, `storageSize`,
+    # `storageClassName`, `accessModes`, `labels` or `annotations` below after
+    # the first install, delete the StatefulSet while keeping its pods and
+    # volumes, then upgrade:
+    #     kubectl delete statefulset <name> --cascade=orphan
+    #     helm upgrade ...
+    # Existing volumes are not changed by this: they keep their size, and must
+    # be expanded separately before raising `storageSize`.
+    # The same is needed once when upgrading from a chart older than v1.11.2.
     persistence:
       # Enables MSE4 persistency; only applicable if kind is "StatefulSet".
       # Note that the backing storage must be "ext4".
@@ -632,11 +656,15 @@ server:
 
       # Sets the extra labels for Persistence Volume Claim for MSE4.
       # Can be set as a templated string.
+      # The result must not depend on the chart or Varnish version (`.Chart.Version`,
+      # `.Chart.AppVersion`, image tags...), as it cannot be updated by `helm upgrade`.
       # Type: object or template string
       labels: {}
 
       # Sets the extra annotations for Persistence Volume Claim for MSE4.
       # Can be set as a templated string.
+      # The result must not depend on the chart or Varnish version (`.Chart.Version`,
+      # `.Chart.AppVersion`, image tags...), as it cannot be updated by `helm upgrade`.
       # Type: object or template string
       annotations: {}
 
@@ -1542,6 +1570,17 @@ server:
     # This configuration is only available when `server.kind` is set to StatefulSet. See the
     # [Integration with Varnish Controller Agent](https://docs.varnish-software.com/varnish-helm/guides/setting-up-varnish-controller-agent/)
     # documentation for more information.
+    #
+    # Note: Kubernetes does not allow changing the volume claim templates of an
+    # existing StatefulSet. To change `enabled`, `storageSize`,
+    # `storageClassName`, `accessModes`, `labels` or `annotations` below after
+    # the first install, delete the StatefulSet while keeping its pods and
+    # volumes, then upgrade:
+    #     kubectl delete statefulset <name> --cascade=orphan
+    #     helm upgrade ...
+    # Existing volumes are not changed by this: they keep their size, and must
+    # be expanded separately before raising `storageSize`.
+    # The same is needed once when upgrading from a chart older than v1.11.2.
     persistence:
       # Enables Varnish Controller Agent state persistency using PersistentVolumes.
       # Type: boolean
@@ -1553,11 +1592,15 @@ server:
 
       # Sets the extra labels for Persistence Volume Claim for Varnish Controller Agent.
       # Can be set as a templated string.
+      # The result must not depend on the chart or Varnish version (`.Chart.Version`,
+      # `.Chart.AppVersion`, image tags...), as it cannot be updated by `helm upgrade`.
       # Type: object or template string
       labels: {}
 
       # Sets the extra annotations for Persistence Volume Claim for Varnish Controller Agent.
       # Can be set as a templated string.
+      # The result must not depend on the chart or Varnish version (`.Chart.Version`,
+      # `.Chart.AppVersion`, image tags...), as it cannot be updated by `helm upgrade`.
       # Type: object or template string
       annotations: {}
 
