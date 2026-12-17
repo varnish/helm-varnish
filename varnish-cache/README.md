@@ -8,6 +8,8 @@ For Varnish Enterprise customers, please see [Varnish Enterprise Helm Chart](htt
 
 ## Usage
 
+The chart requires Kubernetes 1.23 or later.
+
 To install the chart as `release-name` in the current namespace:
 
 ```
@@ -424,6 +426,19 @@ Specifies the number of replicas to deploy Varnish Cache server. The value is ig
 - Default: `Deployment`
 
 Specifies the type of deployment to deploy Varnish Cache server. The value can be one of `Deployment`, `DaemonSet`, or `StatefulSet` depending on usage scenarios (see examples).
+
+**server.serviceName**
+
+- Type: string
+- Default: `""`
+
+Sets the name of the governing Service of the StatefulSet (`spec.serviceName`). Only used when `server.kind` is "StatefulSet". The value is used literally: it is not rendered as a template. If empty, the name of the Service created by this chart is used.
+
+When `server.service.enabled` is `false`, the chart creates no such Service, and the default name refers to a Service that does not exist: set this to the name of an existing Service.
+
+Kubernetes only creates per-Pod DNS records (`<pod>.<serviceName>`) when the governing Service is headless. The Service created by this chart is not headless unless `server.service.clusterIP` is "None".
+
+This field is immutable: changing it on an installed release requires deleting the StatefulSet first (`kubectl delete statefulset <name> --cascade=orphan`), then running `helm upgrade`. The Pods adopted by the new StatefulSet keep their old `spec.subdomain`: delete them (one at a time) so they are recreated with DNS records under the new Service.
 
 **server.labels**
 
@@ -1200,7 +1215,7 @@ An object for configuring [HorizontalPodAutoscaling][k8s-hpa].
 - Type: boolean
 - Default: `false`
 
-Enables the [HorizontalPodAutoscaling][k8s-hpa] with the Varnish Cache Pod. `server.replicas` is ignored if autoscaling is enabled.
+Enables the [HorizontalPodAutoscaling][k8s-hpa] with the Varnish Cache Pod. `server.replicas` is ignored if autoscaling is enabled. Rendering fails when `server.kind` is `DaemonSet`, which has no replicas to scale.
 
 **server.autoscaling.minReplicas**
 

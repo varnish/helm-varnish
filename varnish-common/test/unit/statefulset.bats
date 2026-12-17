@@ -213,6 +213,117 @@ rollingUpdate:
     [ "${actual}" = '' ]
 }
 
+@test "StatefulSet/mse/persistence: mse-config inherits global.securityContext and global.resources" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set 'server.kind=StatefulSet' \
+        --set 'server.mse.enabled=true' \
+        --set 'server.mse.persistence.enabled=true' \
+        --set 'global.securityContext.allowPrivilegeEscalation=false' \
+        --set 'global.securityContext.capabilities.drop[0]=ALL' \
+        --set 'global.securityContext.seccompProfile.type=RuntimeDefault' \
+        --set 'global.resources.limits.cpu=100m' \
+        --set 'global.resources.requests.cpu=100m' \
+        --namespace default \
+        --show-only templates/statefulset.yaml \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local actual=$(echo "$object" |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.initContainers[]? | select(.name == "mse-config") |
+              .securityContext' | tee -a /dev/stderr)
+    [ "${actual}" = '{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"runAsNonRoot":true,"runAsUser":999,"seccompProfile":{"type":"RuntimeDefault"}}' ]
+
+    local actual=$(echo "$object" |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.initContainers[]? | select(.name == "mse-config") |
+              .resources' | tee -a /dev/stderr)
+    [ "${actual}" = '{"limits":{"cpu":"100m"},"requests":{"cpu":"100m"}}' ]
+
+    # No init container is left without the settings Pod Security "restricted" asks for
+    local actual=$(echo "$object" |
+        yq -r -o=json -I=0 '
+            [.spec.template.spec.initContainers[] | select(
+                .securityContext.allowPrivilegeEscalation != false or
+                (.securityContext.capabilities.drop | @json) != "[\"ALL\"]" or
+                .securityContext.runAsNonRoot != true or
+                .securityContext.seccompProfile.type != "RuntimeDefault") |
+              .name]' | tee -a /dev/stderr)
+    [ "${actual}" = '[]' ]
+}
+
+@test "StatefulSet/mse/persistence: server.securityContext overrides global for mse-config" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set 'server.kind=StatefulSet' \
+        --set 'server.mse.enabled=true' \
+        --set 'server.mse.persistence.enabled=true' \
+        --set 'global.securityContext.hello=world' \
+        --set 'server.securityContext.runAsUser=1000' \
+        --set 'global.resources.limits.cpu=100m' \
+        --set 'global.resources.requests.cpu=100m' \
+        --set 'server.resources.limits.cpu=500m' \
+        --namespace default \
+        --show-only templates/statefulset.yaml \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local actual=$(echo "$object" |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.initContainers[]? | select(.name == "mse-config") |
+              .securityContext' | tee -a /dev/stderr)
+    [ "${actual}" = '{"hello":"world","runAsNonRoot":true,"runAsUser":1000}' ]
+
+    local server=$(echo "$object" |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[] | select(.name == "'"$chart"'") |
+              .securityContext' | tee -a /dev/stderr)
+    [ "${actual}" = "${server}" ]
+
+    local actual=$(echo "$object" |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.initContainers[]? | select(.name == "mse-config") |
+              .resources' | tee -a /dev/stderr)
+    [ "${actual}" = '{"limits":{"cpu":"500m"},"requests":{"cpu":"100m"}}' ]
+
+    local server=$(echo "$object" |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[] | select(.name == "'"$chart"'") |
+              .resources' | tee -a /dev/stderr)
+    [ "${actual}" = "${server}" ]
+}
+
+@test "StatefulSet/mse/persistence: mse-config has no resources by default" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set 'server.kind=StatefulSet' \
+        --set 'server.mse.enabled=true' \
+        --set 'server.mse.persistence.enabled=true' \
+        --namespace default \
+        --show-only templates/statefulset.yaml \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local actual=$(echo "$object" |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.initContainers[]? | select(.name == "mse-config") |
+              .resources' | tee -a /dev/stderr)
+    [ "${actual}" = 'null' ]
+
+    local actual=$(echo "$object" |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.initContainers[]? | select(.name == "mse-config") |
+              .securityContext' | tee -a /dev/stderr)
+    [ "${actual}" = '{"runAsNonRoot":true,"runAsUser":999}' ]
+}
+
 @test "StatefulSet/mse/persistence: can be enabled with custom values" {
     skip_unless_enterprise
     cd "$(chart_dir)"
@@ -368,6 +479,117 @@ rollingUpdate:
         yq -r -o=json -I=0 '.spec.volumeClaimTemplates[]? | select(.metadata.name == "release-name-mse4") | .metadata.name' |
             tee -a /dev/stderr)
     [ "${actual}" = '' ]
+}
+
+@test "StatefulSet/mse4/persistence: mse4-config inherits global.securityContext and global.resources" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set 'server.kind=StatefulSet' \
+        --set 'server.mse4.enabled=true' \
+        --set 'server.mse4.persistence.enabled=true' \
+        --set 'global.securityContext.allowPrivilegeEscalation=false' \
+        --set 'global.securityContext.capabilities.drop[0]=ALL' \
+        --set 'global.securityContext.seccompProfile.type=RuntimeDefault' \
+        --set 'global.resources.limits.cpu=100m' \
+        --set 'global.resources.requests.cpu=100m' \
+        --namespace default \
+        --show-only templates/statefulset.yaml \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local actual=$(echo "$object" |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.initContainers[]? | select(.name == "mse4-config") |
+              .securityContext' | tee -a /dev/stderr)
+    [ "${actual}" = '{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"runAsNonRoot":true,"runAsUser":999,"seccompProfile":{"type":"RuntimeDefault"}}' ]
+
+    local actual=$(echo "$object" |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.initContainers[]? | select(.name == "mse4-config") |
+              .resources' | tee -a /dev/stderr)
+    [ "${actual}" = '{"limits":{"cpu":"100m"},"requests":{"cpu":"100m"}}' ]
+
+    # No init container is left without the settings Pod Security "restricted" asks for
+    local actual=$(echo "$object" |
+        yq -r -o=json -I=0 '
+            [.spec.template.spec.initContainers[] | select(
+                .securityContext.allowPrivilegeEscalation != false or
+                (.securityContext.capabilities.drop | @json) != "[\"ALL\"]" or
+                .securityContext.runAsNonRoot != true or
+                .securityContext.seccompProfile.type != "RuntimeDefault") |
+              .name]' | tee -a /dev/stderr)
+    [ "${actual}" = '[]' ]
+}
+
+@test "StatefulSet/mse4/persistence: server.securityContext overrides global for mse4-config" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set 'server.kind=StatefulSet' \
+        --set 'server.mse4.enabled=true' \
+        --set 'server.mse4.persistence.enabled=true' \
+        --set 'global.securityContext.hello=world' \
+        --set 'server.securityContext.runAsUser=1000' \
+        --set 'global.resources.limits.cpu=100m' \
+        --set 'global.resources.requests.cpu=100m' \
+        --set 'server.resources.limits.cpu=500m' \
+        --namespace default \
+        --show-only templates/statefulset.yaml \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local actual=$(echo "$object" |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.initContainers[]? | select(.name == "mse4-config") |
+              .securityContext' | tee -a /dev/stderr)
+    [ "${actual}" = '{"hello":"world","runAsNonRoot":true,"runAsUser":1000}' ]
+
+    local server=$(echo "$object" |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[] | select(.name == "'"$chart"'") |
+              .securityContext' | tee -a /dev/stderr)
+    [ "${actual}" = "${server}" ]
+
+    local actual=$(echo "$object" |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.initContainers[]? | select(.name == "mse4-config") |
+              .resources' | tee -a /dev/stderr)
+    [ "${actual}" = '{"limits":{"cpu":"500m"},"requests":{"cpu":"100m"}}' ]
+
+    local server=$(echo "$object" |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[] | select(.name == "'"$chart"'") |
+              .resources' | tee -a /dev/stderr)
+    [ "${actual}" = "${server}" ]
+}
+
+@test "StatefulSet/mse4/persistence: mse4-config has no resources by default" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set 'server.kind=StatefulSet' \
+        --set 'server.mse4.enabled=true' \
+        --set 'server.mse4.persistence.enabled=true' \
+        --namespace default \
+        --show-only templates/statefulset.yaml \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local actual=$(echo "$object" |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.initContainers[]? | select(.name == "mse4-config") |
+              .resources' | tee -a /dev/stderr)
+    [ "${actual}" = 'null' ]
+
+    local actual=$(echo "$object" |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.initContainers[]? | select(.name == "mse4-config") |
+              .securityContext' | tee -a /dev/stderr)
+    [ "${actual}" = '{"runAsNonRoot":true,"runAsUser":999}' ]
 }
 
 @test "StatefulSet/mse4/persistence: can be enabled with custom values" {
@@ -748,4 +970,109 @@ claim_labels() {
         --set 'server.agent.persistence.storageSize=1G' \
         --set 'server.agent.persistence.labels.tier=cache')
     [ "${actual}" = '{"app.kubernetes.io/name":"'"${chart}"'","app.kubernetes.io/instance":"release-name","tier":"cache"}' ]
+}
+
+@test "StatefulSet/serviceName: defaults to the fullname" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set 'server.kind=StatefulSet' \
+        --namespace default \
+        --show-only templates/statefulset.yaml \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r '.spec.serviceName' | tee -a /dev/stderr)
+
+    [ "${actual}" == "release-name-${chart}" ]
+}
+
+@test "StatefulSet/serviceName: empty value falls back to the fullname" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set 'server.kind=StatefulSet' \
+        --set-string 'server.serviceName=' \
+        --namespace default \
+        --show-only templates/statefulset.yaml \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r '.spec.serviceName' | tee -a /dev/stderr)
+
+    [ "${actual}" == "release-name-${chart}" ]
+}
+
+@test "StatefulSet/serviceName: can be configured" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set 'server.kind=StatefulSet' \
+        --set 'server.serviceName=release-name-peers' \
+        --namespace default \
+        --show-only templates/statefulset.yaml \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r '.spec.serviceName' | tee -a /dev/stderr)
+
+    [ "${actual}" == "release-name-peers" ]
+}
+
+@test "StatefulSet/serviceName: stays a string" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set 'server.kind=StatefulSet' \
+        --set-string 'server.serviceName=true' \
+        --namespace default \
+        --show-only templates/statefulset.yaml \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r '.spec.serviceName | tag + " " + .' | tee -a /dev/stderr)
+
+    [ "${actual}" == "!!str true" ]
+}
+
+@test "StatefulSet/serviceName: keeps the fullname when the Service is disabled" {
+    cd "$(chart_dir)"
+
+    # The field is immutable, so the default cannot follow server.service.enabled
+    # in 1.x: the name stays the same and no Service of that name is rendered.
+    local rendered=$(helm template \
+        --set 'server.kind=StatefulSet' \
+        --set 'server.service.enabled=false' \
+        --namespace default \
+        . || render_failed)
+
+    local actual=$(echo "${rendered}" | tee -a /dev/stderr |
+        yq -r 'select(.kind == "StatefulSet") | .spec.serviceName' | tee -a /dev/stderr)
+    [ "${actual}" == "release-name-${chart}" ]
+
+    local services=$(echo "${rendered}" |
+        yq -r 'select(.kind == "Service" and .metadata.name == "release-name-'"${chart}"'") | .metadata.name' |
+        tee -a /dev/stderr)
+    [ "${services}" == "" ]
+}
+
+@test "StatefulSet/serviceName: can be configured when the Service is disabled" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set 'server.kind=StatefulSet' \
+        --set 'server.service.enabled=false' \
+        --set 'server.serviceName=existing-headless' \
+        --namespace default \
+        --show-only templates/statefulset.yaml \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r '.spec.serviceName' | tee -a /dev/stderr)
+
+    [ "${actual}" == "existing-headless" ]
+}
+
+@test "StatefulSet/serviceName: is not rendered as a template" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set 'server.kind=StatefulSet' \
+        --set-json 'server.serviceName="{{ .Release.Name }}-peers"' \
+        --namespace default \
+        --show-only templates/statefulset.yaml \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r '.spec.serviceName' | tee -a /dev/stderr)
+
+    [ "${actual}" == "{{ .Release.Name }}-peers" ]
 }

@@ -177,6 +177,26 @@ server:
   # `Deployment`, `DaemonSet`, or `StatefulSet` depending on usage scenarios (see examples).
   kind: "Deployment"
 
+  # Sets the name of the governing Service of the StatefulSet (`spec.serviceName`). Only used when
+  # `server.kind` is "StatefulSet". The value is used literally: it is not rendered as a template.
+  # If empty, the name of the Service created by this chart is used.
+  #
+  # When `server.service.enabled` is `false`, the chart creates no such Service, and the default
+  # name refers to a Service that does not exist: set this to the name of an existing Service.
+  #
+  # Kubernetes only creates per-Pod DNS records (`<pod>.<serviceName>`) when the governing Service
+  # is headless. The Service created by this chart is not headless unless `server.service.clusterIP`
+  # is "None". When `cluster.enabled` is `true`, this can be set to the literal name of the headless
+  # Service used by the cluster: `<fullname>-peers`, or the value of `cluster.headlessServiceName`.
+  #
+  # This field is immutable: changing it on an installed release requires deleting the StatefulSet
+  # first (`kubectl delete statefulset <name> --cascade=orphan`), then running `helm upgrade`.
+  # The Pods adopted by the new StatefulSet keep their old `spec.subdomain`: delete them (one at a
+  # time) so they are recreated with DNS records under the new Service.
+  # Availability: v1.12.0
+  # Type: string
+  serviceName: ""
+
   # Applies extra labels to a workload. The value can be set as either an object or a template string.
   # Labels specified here will be applied to the workload itself. To apply labels on the Pod, use
   # `server.podLabels`.
@@ -185,6 +205,12 @@ server:
 
   # Sets the secret for using a varnish-enterprise.lic file.
   # See https://docs.varnish-software.com/varnish-helm/varnish-enterprise/installation/
+  #
+  # Varnish reads the license when it starts. When the Secret exists at install or upgrade time,
+  # a checksum of its `varnish-enterprise.lic` key is added to the Pod annotations, so the Pods
+  # restart on the first `helm upgrade` after the license changed. Between upgrades, or with
+  # tools that render the chart without access to the cluster (`helm template`, Argo CD), a
+  # renewed license needs `kubectl rollout restart`.
   licenseSecret:
 
   # Applies extra annotations to a workload. The value can be set as either an object or a template string.
@@ -847,7 +873,8 @@ server:
   # Enables or disables autoscaling.
   autoscaling:
     # Enables the [HorizontalPodAutoscaling](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/) with the Varnish Enterprise Pod. `server.replicas`
-    # is ignored if autoscaling is enabled.
+    # is ignored if autoscaling is enabled. Rendering fails when `server.kind` is `DaemonSet`, which
+    # has no replicas to scale.
     # Type: boolean
     enabled: false
 
@@ -902,11 +929,15 @@ server:
     enabled: false
 
     # Sets the number or percentage of pods that must be available after the eviction.
+    # 0 is a valid value. Only one of minAvailable and maxUnavailable can be set:
+    # leave the other one empty ("").
     # Availability: v1.2.0
     # Type: string or number
     minAvailable: ""
 
     # Sets the number or percentage of pods that can be unavailable after the eviction.
+    # 0 is a valid value. Only one of minAvailable and maxUnavailable can be set:
+    # leave the other one empty ("").
     # Availability: v1.2.0
     # Type: string or number
     maxUnavailable: ""
@@ -1069,9 +1100,10 @@ server:
   # An object that conforms to the Kubernetes [securityContext](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#containers) definition
   # of a Container
   #
-  # This securityContext will be set on the Varnish Enterprise container. For setting securityContext
-  # on the Pod itself, see `global.podSecurityContext`. For setting securityContext to all containers,
-  # see `global.securityContext`.
+  # This securityContext will be set on the Varnish Enterprise container, and on the init
+  # containers that run the same image (the secret, `mse-config` and `mse4-config` ones).
+  # For setting securityContext on the Pod itself, see `global.podSecurityContext`. For setting
+  # securityContext to all containers, see `global.securityContext`.
   securityContext: {}
 
   # An object that conforms to the Kubernetes [startupProbe](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#containers) definition
@@ -1159,7 +1191,8 @@ server:
 
   # An object that conforms to the Kubernetes [resources](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#containers)
   # definition of a Container. This configuration can be used to limit resources consumed
-  # by the Varnish Enterprise container.
+  # by the Varnish Enterprise container. It is also set on the init containers that run
+  # the same image (the secret, `mse-config` and `mse4-config` ones).
   # Example:
   #   resources:
   #     limits:

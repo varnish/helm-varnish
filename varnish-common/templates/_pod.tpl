@@ -54,6 +54,23 @@ Sets up Pod annotations
 {{- end }}
 {{- end }}
 {{- end }}
+{{- /*
+varnishd reads the license at startup only, and the file is mounted with
+subPath, which is never refreshed: the checksum of the license restarts the
+Pods on the first upgrade after the Secret changed. lookup returns nothing
+without a cluster (helm template, client-side dry runs), or when the Secret
+does not exist yet: no annotation then.
+*/}}
+{{- if and (include "varnish-common.isEnterprise" .) .Values.server.licenseSecret }}
+{{- $license := lookup "v1" "Secret" .Release.Namespace .Values.server.licenseSecret }}
+{{- $licenseData := "" }}
+{{- if $license }}
+{{- $licenseData = index ($license.data | default dict) "varnish-enterprise.lic" | default "" }}
+{{- end }}
+{{- if $licenseData }}
+{{- $checksum = (merge (dict (print "checksum/" $.Release.Name "-license") (sha256sum $licenseData)) $checksum) }}
+{{- end }}
+{{- end }}
 {{- include "varnish-common.toYamlField"
   (merge
     (dict
@@ -1052,7 +1069,9 @@ initContainers:
         mountPath: /etc/varnish/shared
 {{- if $msePersistenceEnabled }}
   - name: mse-config
+    {{- include "varnish-common.securityContext" (merge (dict "section" "server") .) | nindent 4 }}
     {{- include "varnish-common.image" (merge (dict "image" .Values.server.image) .) | nindent 4 }}
+    {{- include "varnish-common.resources" (merge (dict "section" "server") .) | nindent 4 }}
     command:
      - /bin/busybox
      - sh
@@ -1067,7 +1086,9 @@ initContainers:
 {{- end }}
 {{- if $mse4PersistenceEnabled }}
   - name: mse4-config
+    {{- include "varnish-common.securityContext" (merge (dict "section" "server") .) | nindent 4 }}
     {{- include "varnish-common.image" (merge (dict "image" .Values.server.image) .) | nindent 4 }}
+    {{- include "varnish-common.resources" (merge (dict "section" "server") .) | nindent 4 }}
     command:
      - mkfs.mse4
      - -c

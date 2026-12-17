@@ -88,3 +88,22 @@ load _helpers
 
   [[ "${actual}" == *"HTTP service must be enabled"* ]]
 }
+
+@test "Ingress: apiVersion is networking.k8s.io/v1" {
+  cd "$(chart_dir)"
+
+  local object=$((helm template \
+    --set 'server.ingress.enabled=true' \
+    --set 'server.ingress.hosts[0].host=example.com' \
+    --kube-version 1.23.0 \
+    --namespace default \
+    --show-only templates/ingress.yaml \
+    . || render_failed) | tee -a /dev/stderr)
+
+  local actual=$(echo "$object" | yq -r '.apiVersion' | tee -a /dev/stderr)
+  [ "${actual}" == "networking.k8s.io/v1" ]
+
+  local actual=$(echo "$object" |
+    yq -r -o=json -I=0 '.spec.rules[0].http.paths[0]' | tee -a /dev/stderr)
+  [ "${actual}" == "{\"path\":\"/\",\"pathType\":\"Prefix\",\"backend\":{\"service\":{\"name\":\"release-name-$(chart_name)\",\"port\":{\"number\":80}}}}" ]
+}
