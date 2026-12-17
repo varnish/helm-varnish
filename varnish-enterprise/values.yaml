@@ -1509,7 +1509,7 @@ server:
       # Sets the tag for the Varnish Controller image for use with varnishncsa. The Varnish
       # Controller image used here must be the same version as the Varnish Controller.
       # Since this is a different image from Varnish Enterprise, using "-" is unsupported.
-      tag: "7.5.1-6.0.16r13"
+      tag: "7.5.1-6.0.18r4"
 
     # An object that conforms to the Kubernetes [securityContext](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#containers) definition
     # of a Container.

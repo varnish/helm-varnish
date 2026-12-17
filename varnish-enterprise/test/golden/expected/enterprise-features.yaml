@@ -307,7 +307,7 @@ spec:
           securityContext:
             runAsNonRoot: true
             runAsUser: 999
-          image: "quay.io/varnish-software/varnish-controller-agent:7.5.1-6.0.16r13"
+          image: "quay.io/varnish-software/varnish-controller-agent:7.5.1-6.0.18r4"
           imagePullPolicy: IfNotPresent
           env:
             - name: VARNISH_CONTROLLER_VARNISH_HOST
