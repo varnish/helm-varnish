@@ -71,6 +71,18 @@ does not exist yet: no annotation then.
 {{- $checksum = (merge (dict (print "checksum/" $.Release.Name "-license") (sha256sum $licenseData)) $checksum) }}
 {{- end }}
 {{- end }}
+{{- /*
+The containers read the agent credentials with secretKeyRef, which a running
+Pod never reads again: the checksum restarts the Pods when a value changed.
+The key is short on purpose: its name part is limited to 63 characters, and a
+release name can have 53. The checksum is not salted, so it lets a reader of
+the Pod verify a guess of the values: values.yaml says so, and recommends the
+"From" forms, which have no checksum.
+*/}}
+{{- $credentials := include "varnish-common.agentCredentials" . | fromJson }}
+{{- if $credentials }}
+{{- $checksum = (merge (dict (print "checksum/" $.Release.Name "-agent") (sha256sum (toJson $credentials))) $checksum) }}
+{{- end }}
 {{- include "varnish-common.toYamlField"
   (merge
     (dict
@@ -144,13 +156,14 @@ topologySpreadConstraints:
 {{- end }}
 
 {{/*
-Sets up terminationGracePeriodSeconds. An explicit
+Effective termination grace period of the Pod, as a bare number. An explicit
 server.terminationGracePeriodSeconds wins. Otherwise it is the configured
 shutdown delay (delayedHaltSeconds or delayedShutdown.sleep in preStop, plus
 delayedShutdown.shutdownDelay in-engine) and a 60 second margin. The mempool
 method has no upper bound to derive from, so it requires an explicit value.
+Empty when the chart sets none: Kubernetes then applies its default (30).
 */}}
-{{- define "varnish-common.terminationGracePeriodSeconds" -}}
+{{- define "varnish-common.terminationGracePeriodSecondsValue" -}}
 {{- $method := .Values.server.delayedShutdown.method }}
 {{- $delay := 0 }}
 {{- if not (empty .Values.server.delayedHaltSeconds) }}
@@ -162,11 +175,21 @@ method has no upper bound to derive from, so it requires an explicit value.
   {{- $delay = add $delay (int .Values.server.delayedShutdown.shutdownDelay.seconds) }}
 {{- end }}
 {{- if not (empty .Values.server.terminationGracePeriodSeconds) }}
-terminationGracePeriodSeconds: {{ .Values.server.terminationGracePeriodSeconds }}
+  {{- .Values.server.terminationGracePeriodSeconds }}
 {{- else if and (eq $method "mempool") (empty .Values.server.delayedHaltSeconds) }}
   {{- fail "'server.terminationGracePeriodSeconds' must be set when 'server.delayedShutdown.method' is 'mempool'" }}
 {{- else if gt (int $delay) 0 }}
-terminationGracePeriodSeconds: {{ add $delay 60 }}
+  {{- add $delay 60 }}
+{{- end }}
+{{- end }}
+
+{{/*
+Sets up terminationGracePeriodSeconds, when the chart has a value for it.
+*/}}
+{{- define "varnish-common.terminationGracePeriodSeconds" -}}
+{{- $seconds := include "varnish-common.terminationGracePeriodSecondsValue" . }}
+{{- if $seconds }}
+terminationGracePeriodSeconds: {{ $seconds }}
 {{- end }}
 {{- end }}
 
@@ -598,15 +621,7 @@ Composing the $varnishArgs list or arguments
     {{- end }}
     {{- end }}
     {{- if and (include "varnish-common.agentEnabled" .) (not .Values.server.initAgent.enabled) }}
-    {{- if and (eq (toString .Values.server.replicas) "1") .Values.server.agent.useReleaseName }}
-    - name: VARNISH_CONTROLLER_AGENT_NAME
-      value: "{{ .Release.Name }}"
-    {{- else }}
-    - name: VARNISH_CONTROLLER_AGENT_NAME
-      valueFrom:
-        fieldRef:
-          fieldPath: metadata.name
-    {{- end }}
+    {{- include "varnish-common.agentNameEnv" . | nindent 4 }}
     {{- end }}
     {{- include "varnish-common.workDirEnv" (dict "name" "VARNISH_WORKDIR" "Values" .Values) | nindent 4 }}
     {{- if (include "varnish-common.clusterEnabled" .) }}
@@ -847,15 +862,7 @@ Declares the Varnish Controller Agent container
     {{- end }}
     - name: VARNISH_CONTROLLER_VARNISH_SECRET
       value: /etc/varnish/shared/secret
-    {{- if and (eq (toString .Values.server.replicas) "1") .Values.server.agent.useReleaseName }}
-    - name: VARNISH_CONTROLLER_AGENT_NAME
-      value: "{{ .Release.Name }}"
-    {{- else }}
-    - name: VARNISH_CONTROLLER_AGENT_NAME
-      valueFrom:
-        fieldRef:
-          fieldPath: metadata.name
-    {{- end }}
+    {{- include "varnish-common.agentNameEnv" . | nindent 4 }}
     {{- if and .Values.server.agent.logLevel (not (eq .Values.server.agent.logLevel "")) }}
     - name: VARNISH_CONTROLLER_LOG
       value: {{ .Values.server.agent.logLevel | quote }}
@@ -875,14 +882,26 @@ Declares the Varnish Controller Agent container
     {{- end }}
     {{- if not (empty .Values.server.baseUrl) }}
     - name: VARNISH_CONTROLLER_BASE_URL
-      value: "{{ .Values.server.baseUrl }}"
+      value: {{ .Values.server.baseUrl | quote }}
     {{- else }}
+    {{- $httpPort := toString .Values.server.http.port }}
     - name: VARNISH_CONTROLLER_BASE_URL
-      value: "http://$(VARNISH_CONTROLLER_VARNISH_HOST){{ if ne (toString .Values.server.http.port) "80" }}:{{ .Values.server.http.port }}{{ end }}"
+      value: {{ printf "http://$(VARNISH_CONTROLLER_VARNISH_HOST)%s" (ternary "" (printf ":%s" $httpPort) (eq $httpPort "80")) | quote }}
     {{- end }}
-    {{- if not (empty .Values.server.agent.privateToken) }}
+    {{- $credentials := include "varnish-common.agentCredentials" . | fromJson }}
+    {{- $tokenFrom := .Values.server.agent.privateTokenFrom | default dict }}
+    {{- if hasKey $credentials "private-token" }}
     - name: VARNISH_CONTROLLER_PRIVATE_TOKEN
-      value: {{ .Values.server.agent.privateToken | quote }}
+      valueFrom:
+        secretKeyRef:
+          name: {{ include "varnish-common.agentCredentialsName" . | quote }}
+          key: private-token
+    {{- else if $tokenFrom.name }}
+    - name: VARNISH_CONTROLLER_PRIVATE_TOKEN
+      valueFrom:
+        secretKeyRef:
+          name: {{ $tokenFrom.name | quote }}
+          key: {{ $tokenFrom.key | quote }}
     {{- end }}
     {{- include "varnish-common.toEnv" (merge (dict "envs" .Values.server.agent.extraEnvs) .) | nindent 4 }}
   {{- include "varnish-common.resources" (merge (dict "section" "server.agent") .) | nindent 2 }}
@@ -936,6 +955,15 @@ Declares the Varnish Controller Agent container
 {{- end }}
 
 {{/*
+Seconds the vcli preStop hook may wait: the Pod's termination grace period
+minus 5 seconds, or 25 when the chart sets none (Kubernetes default of 30).
+*/}}
+{{- define "varnish-common.vcliPreStopDeadline" -}}
+{{- $grace := include "varnish-common.terminationGracePeriodSecondsValue" . }}
+{{- if $grace }}{{ max 1 (sub (int $grace) 5) }}{{ else }}25{{ end }}
+{{- end }}
+
+{{/*
 Declares the Varnish Controller VCLI container for agent auto-removal
 */}}
 {{- define "varnish-common.vcliContainer" -}}
@@ -943,13 +971,15 @@ Declares the Varnish Controller VCLI container for agent auto-removal
 - name: {{ .Chart.Name }}-vcli
   {{- include "varnish-common.securityContext" (merge (dict "section" "server.agent.autoRemove.vcli") .) | nindent 2 }}
   {{- include "varnish-common.image" (merge (dict "image" .Values.server.agent.autoRemove.vcli.image) .) | nindent 2 }}
+  {{- /* No login here: the container must start without the Controller API.
+         The trap lets the container stop on SIGTERM, which PID 1 otherwise ignores. */}}
   command:
     - /bin/sh
     - -c
     - |
-      {{/* Force login to make sure VCLI fail early when misconfigured */}}
-      vcli login || exit 1
-      sleep inf
+      trap 'exit 0' TERM INT
+      sleep inf &
+      wait $!
   env:
     {{- if .Values.server.agent.autoRemove.vcli.internal.enabled }}
     {{- $vcNamespace := .Release.Namespace }}
@@ -977,7 +1007,10 @@ Declares the Varnish Controller VCLI container for agent auto-removal
       value: {{ .Values.server.agent.autoRemove.vcli.username | quote }}
     {{- if not (empty .Values.server.agent.autoRemove.vcli.password) }}
     - name: VARNISH_CONTROLLER_CLI_PASSWORD
-      value: {{ .Values.server.agent.autoRemove.vcli.password | quote }}
+      valueFrom:
+        secretKeyRef:
+          name: {{ include "varnish-common.agentCredentialsName" . | quote }}
+          key: vcli-password
     {{- else if not (empty .Values.server.agent.autoRemove.vcli.passwordFrom) }}
     - name: VARNISH_CONTROLLER_CLI_PASSWORD
       valueFrom:
@@ -988,15 +1021,7 @@ Declares the Varnish Controller VCLI container for agent auto-removal
     {{- fail "Either 'server.agent.autoRemove.vcli.password' or 'server.agent.autoRemove.vcli.passwordFrom' must be set" }}
     {{- end }}
     {{- if (include "varnish-common.agentEnabled" .) }}
-    {{- if and (eq (toString .Values.server.replicas) "1") .Values.server.agent.useReleaseName }}
-    - name: VARNISH_CONTROLLER_AGENT_NAME
-      value: "{{ .Release.Name }}"
-    {{- else }}
-    - name: VARNISH_CONTROLLER_AGENT_NAME
-      valueFrom:
-        fieldRef:
-          fieldPath: metadata.name
-    {{- end }}
+    {{- include "varnish-common.agentNameEnv" . | nindent 4 }}
     {{- end }}
     {{- if .Values.server.agent.autoRemove.vcli.extraEnvs }}
     {{- include "varnish-common.toEnv" (merge (dict "envs" .Values.server.agent.autoRemove.vcli.extraEnvs) .) | nindent 4 }}
@@ -1020,17 +1045,47 @@ Declares the Varnish Controller VCLI container for agent auto-removal
           - /bin/sh
           - -c
           - |
-            vcli login
-            while true; do
-              echo >&2 "Waiting for Varnish Controller Agent to shutdown..."
-              if vcli agent list -f "name=${VARNISH_CONTROLLER_AGENT_NAME},state=3" 2>/dev/null; then
-                agentId=$(vcli agent list --csv -f "name=${VARNISH_CONTROLLER_AGENT_NAME},state=3" | tail -n1 | cut -d, -f1)
-                echo "Removing ${VARNISH_CONTROLLER_AGENT_NAME} from Varnish Controller"
-                vcli agent delete -y "${agentId}"
-                break
-              fi
-              sleep 1
-            done
+            remove_agent() {
+              deadline={{ include "varnish-common.vcliPreStopDeadline" . }}
+              start=$(date +%s)
+              logged_in=false
+              while true; do
+                if [ $(( $(date +%s) - start )) -ge "${deadline}" ]; then
+                  echo >&2 "Giving up after ${deadline} seconds: ${VARNISH_CONTROLLER_AGENT_NAME} was not removed from Varnish Controller"
+                  exit 0
+                fi
+                if [ "${logged_in}" != true ]; then
+                  if vcli login; then
+                    logged_in=true
+                  else
+                    echo >&2 "Waiting for Varnish Controller API (login failed)..."
+                    sleep 1
+                    continue
+                  fi
+                fi
+                echo >&2 "Waiting for Varnish Controller Agent to shutdown..."
+                if vcli agent list -f "name=${VARNISH_CONTROLLER_AGENT_NAME},state=3" 2>/dev/null; then
+                  agentId=$(vcli agent list --csv -f "name=${VARNISH_CONTROLLER_AGENT_NAME},state=3" | tail -n1 | cut -d, -f1)
+                  echo "Removing ${VARNISH_CONTROLLER_AGENT_NAME} from Varnish Controller"
+                  vcli agent delete -y "${agentId}"
+                  break
+                fi
+                sleep 1
+              done
+            }
+{{- if .Values.server.shareProcessNamespace }}
+            # With a shared process namespace PID 1 is not this container:
+            # the output of the hook cannot be sent to the container's log.
+            remove_agent
+{{- else }}
+            # A preStop hook's output is not kept by Kubernetes: send it to the
+            # container's own output when that is possible.
+            if ( : >/proc/1/fd/2 ) 2>/dev/null; then
+              remove_agent >/proc/1/fd/1 2>/proc/1/fd/2
+            else
+              remove_agent
+            fi
+{{- end }}
 {{- end }}
 {{- end }}
 
@@ -1115,15 +1170,7 @@ initContainers:
     {{- include "varnish-common.securityContext" (merge (dict "section" "server.initAgent") .) | nindent 4 }}
     {{- include "varnish-common.resources" (merge (dict "section" "server.initAgent") .) | nindent 4 }}
     env:
-    {{- if and (eq (toString .Values.server.replicas) "1") .Values.server.agent.useReleaseName }}
-      - name: VARNISH_CONTROLLER_AGENT_NAME
-        value: "{{ .Release.Name }}"
-    {{- else }}
-      - name: VARNISH_CONTROLLER_AGENT_NAME
-        valueFrom:
-          fieldRef:
-            fieldPath: metadata.name
-    {{- end }}
+      {{- include "varnish-common.agentNameEnv" . | nindent 6 }}
     volumeMounts:
       - name: {{ .Release.Name }}-config-shared
         mountPath: /etc/varnish/shared

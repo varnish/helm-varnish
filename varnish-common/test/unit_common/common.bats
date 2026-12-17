@@ -5093,10 +5093,18 @@ env: {
             .spec.template.spec.containers[]? | select(.name == "'"${chart}"'")' |
             tee -a /dev/stderr)
 
-    local actual=$(echo "$container" |
-        yq -r -o=json -I=0 '.env[]? | select(.name == "VARNISH_CONTROLLER_AGENT_NAME") | .value' |
-            tee -a /dev/stderr)
-    [ "${actual}" == 'release-name' ]
+    # A DaemonSet has one Pod per node: the Pod name is used
+    if [ "${kind}" == "DaemonSet" ]; then
+        local actual=$(echo "$container" |
+            yq -r -o=json -I=0 '.env[]? | select(.name == "VARNISH_CONTROLLER_AGENT_NAME") | .valueFrom' |
+                tee -a /dev/stderr)
+        [ "${actual}" == '{"fieldRef":{"fieldPath":"metadata.name"}}' ]
+    else
+        local actual=$(echo "$container" |
+            yq -r -o=json -I=0 '.env[]? | select(.name == "VARNISH_CONTROLLER_AGENT_NAME") | .value' |
+                tee -a /dev/stderr)
+        [ "${actual}" == 'release-name' ]
+    fi
 
     local actual=$(echo "$container" |
         yq -o=json -I=0 '.command' |
@@ -5113,10 +5121,18 @@ env: {
             yq -r 'length > 0' | tee -a /dev/stderr)
     [ "${actual}" = "true" ]
 
-    local actual=$(echo "$container" |
-        yq -r -o=json -I=0 '.env[]? | select(.name == "VARNISH_CONTROLLER_AGENT_NAME") | .value' |
-            tee -a /dev/stderr)
-    [ "${actual}" == 'release-name' ]
+    # A DaemonSet has one Pod per node: the Pod name is used
+    if [ "${kind}" == "DaemonSet" ]; then
+        local actual=$(echo "$container" |
+            yq -r -o=json -I=0 '.env[]? | select(.name == "VARNISH_CONTROLLER_AGENT_NAME") | .valueFrom' |
+                tee -a /dev/stderr)
+        [ "${actual}" == '{"fieldRef":{"fieldPath":"metadata.name"}}' ]
+    else
+        local actual=$(echo "$container" |
+            yq -r -o=json -I=0 '.env[]? | select(.name == "VARNISH_CONTROLLER_AGENT_NAME") | .value' |
+                tee -a /dev/stderr)
+        [ "${actual}" == 'release-name' ]
+    fi
 }
 
 @test "${kind}/agent: can be enabled with custom http port" {
@@ -5246,9 +5262,9 @@ env: {
     local actual=$(echo "$object" |
         yq -r -o=json -I=0 '
             .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-agent") |
-            .env[]? | select(.name == "VARNISH_CONTROLLER_PRIVATE_TOKEN") | .value' |
+            .env[]? | select(.name == "VARNISH_CONTROLLER_PRIVATE_TOKEN")' |
             tee -a /dev/stderr)
-    [ "${actual}" == 'private-token' ]
+    [ "${actual}" == '{"name":"VARNISH_CONTROLLER_PRIVATE_TOKEN","valueFrom":{"secretKeyRef":{"name":"release-name-'"${chart}"'-agent-credentials","key":"private-token"}}}' ]
 }
 
 @test "${kind}/agent: inherits securityContext from global and agent" {
@@ -6380,7 +6396,7 @@ backend default {
     local actual=$(echo "$container" |
         yq -r -o=json -I=0 '.env[]? | select(.name == "VARNISH_CONTROLLER_CLI_PASSWORD")' |
             tee -a /dev/stderr)
-    [ "${actual}" == '{"name":"VARNISH_CONTROLLER_CLI_PASSWORD","value":"passw0rd"}' ]
+    [ "${actual}" == '{"name":"VARNISH_CONTROLLER_CLI_PASSWORD","valueFrom":{"secretKeyRef":{"name":"release-name-'"${chart}"'-agent-credentials","key":"vcli-password"}}}' ]
 }
 
 @test "${kind}/agent/autoRemove/vcli: can be configured with passwordFrom" {
@@ -6881,6 +6897,266 @@ backend default {
             tee -a /dev/stderr)
 
     [ "${actual}" == '{"name":"release-name-data","mountPath":"/var/data"}' ]
+}
+
+@test "${kind}/agent/autoRemove/vcli: start command does not call vcli login" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.agent.enabled=true' \
+        --set "server.agent.autoRemove.method=vcli" \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local start=$(echo "$object" |
+        yq -r '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-vcli") |
+            .command[2]' |
+            tee -a /dev/stderr)
+
+    [[ "${start}" != *"vcli"* ]]
+    [[ "${start}" == *"sleep inf"* ]]
+    # PID 1 ignores SIGTERM unless it installs a handler.
+    [[ "${start}" == *"trap 'exit 0' TERM"* ]]
+    echo "${start}" | sh -n
+}
+
+@test "${kind}/agent/autoRemove/vcli: start command stops on SIGTERM" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.agent.enabled=true' \
+        --set "server.agent.autoRemove.method=vcli" \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local start=$(echo "$object" |
+        yq -r '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-vcli") |
+            .command[2]')
+
+    # "sleep inf" is replaced so that a failing test leaves nothing behind.
+    start=$(echo "${start}" | sed 's/sleep inf/sleep 5/')
+
+    sh -c "${start}" 3>&- &
+    local pid=$!
+    sleep 0.5
+    kill -TERM "${pid}"
+
+    local status=0
+    wait "${pid}" || status=$?
+    [ "${status}" -eq 0 ]
+}
+
+@test "${kind}/agent/autoRemove/vcli: preStop loop has a deadline" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.agent.enabled=true' \
+        --set "server.agent.autoRemove.method=vcli" \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local prestop=$(echo "$object" |
+        yq -r '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-vcli") |
+            .lifecycle.preStop.exec.command[2]' |
+            tee -a /dev/stderr)
+
+    # Kubernetes' default grace period of 30 seconds, minus 5.
+    [[ "${prestop}" == *"deadline=25"$'\n'* ]]
+    [[ "${prestop}" == *'-ge "${deadline}"'* ]]
+    echo "${prestop}" | sh -n
+}
+
+@test "${kind}/agent/autoRemove/vcli: preStop deadline follows terminationGracePeriodSeconds" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.agent.enabled=true' \
+        --set "server.agent.autoRemove.method=vcli" \
+        --set 'server.terminationGracePeriodSeconds=90' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local prestop=$(echo "$object" |
+        yq -r '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-vcli") |
+            .lifecycle.preStop.exec.command[2]' |
+            tee -a /dev/stderr)
+    [[ "${prestop}" == *"deadline=85"$'\n'* ]]
+
+    local actual=$(echo "$object" |
+        yq -r '.spec.template.spec.terminationGracePeriodSeconds' |
+        tee -a /dev/stderr)
+    [ "${actual}" == "90" ]
+}
+
+@test "${kind}/agent/autoRemove/vcli: preStop deadline follows the derived grace period" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.agent.enabled=true' \
+        --set "server.agent.autoRemove.method=vcli" \
+        --set 'server.delayedShutdown.method=sleep' \
+        --set 'server.delayedShutdown.sleep.seconds=120' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local actual=$(echo "$object" |
+        yq -r '.spec.template.spec.terminationGracePeriodSeconds' |
+        tee -a /dev/stderr)
+    [ "${actual}" == "180" ]
+
+    local prestop=$(echo "$object" |
+        yq -r '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-vcli") |
+            .lifecycle.preStop.exec.command[2]' |
+            tee -a /dev/stderr)
+    [[ "${prestop}" == *"deadline=175"$'\n'* ]]
+}
+
+@test "${kind}/agent/autoRemove/vcli: preStop deadline is at least one second" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.agent.enabled=true' \
+        --set "server.agent.autoRemove.method=vcli" \
+        --set 'server.terminationGracePeriodSeconds=3' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local prestop=$(echo "$object" |
+        yq -r '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-vcli") |
+            .lifecycle.preStop.exec.command[2]' |
+            tee -a /dev/stderr)
+    [[ "${prestop}" == *"deadline=1"$'\n'* ]]
+}
+
+@test "${kind}/agent/autoRemove/vcli: preStop retries login" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.agent.enabled=true' \
+        --set "server.agent.autoRemove.method=vcli" \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local prestop=$(echo "$object" |
+        yq -r '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-vcli") |
+            .lifecycle.preStop.exec.command[2]' |
+            tee -a /dev/stderr)
+
+    # The only login is the condition of an "if" inside the loop.
+    [ "$(echo "${prestop}" | grep -c 'vcli login')" -eq 1 ]
+    [ "$(echo "${prestop}" | grep 'vcli login' | sed 's/^ *//')" == "if vcli login; then" ]
+
+    # Login fails twice, then the agent is listed and removed.
+    local calls="${BATS_TEST_TMPDIR}/vcli-calls"
+    local stub='
+        vcli() {
+            echo "$*" >>"'"${calls}"'"
+            case "$1" in
+            login) [ "$(grep -c "^login" "'"${calls}"'")" -ge 3 ] ;;
+            agent) [ "$2" != list ] || echo "42,pod-0" ;;
+            esac
+        }
+        VARNISH_CONTROLLER_AGENT_NAME=pod-0
+    '
+    run timeout 30 sh -c "${stub}${prestop}"
+    [ "$status" -eq 0 ]
+    [ "$(grep -c '^login' "${calls}")" -eq 3 ]
+    [ "$(tail -n1 "${calls}")" == "agent delete -y 42" ]
+}
+
+@test "${kind}/agent/autoRemove/vcli: preStop output is not sent to PID 1 with a shared process namespace" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    local share
+    for share in false true; do
+        local object=$((helm template \
+            --set "server.kind=${kind}" \
+            --set 'server.agent.enabled=true' \
+            --set "server.agent.autoRemove.method=vcli" \
+            --set "server.shareProcessNamespace=${share}" \
+            --namespace default \
+            --show-only ${template} \
+            . || render_failed) |
+            tee -a /dev/stderr)
+
+        local actual=$(echo "$object" |
+            yq -r '
+                .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-vcli") |
+                .lifecycle.preStop.exec.command[2]' |
+            grep -c '/proc/1/fd' || true)
+        if [ "${share}" == "true" ]; then
+            [ "${actual}" == "0" ]
+        else
+            [ "${actual}" != "0" ]
+        fi
+    done
+}
+
+@test "${kind}/agent/autoRemove/vcli: preStop gives up with exit 0" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.agent.enabled=true' \
+        --set "server.agent.autoRemove.method=vcli" \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local prestop=$(echo "$object" |
+        yq -r '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'-vcli") |
+            .lifecycle.preStop.exec.command[2]')
+
+    # The Controller API never answers: the hook must end, and with success,
+    # so that the Pod terminates.
+    local calls="${BATS_TEST_TMPDIR}/vcli-calls"
+    local stub='
+        vcli() { echo "$*" >>"'"${calls}"'"; return 1; }
+        VARNISH_CONTROLLER_AGENT_NAME=pod-0
+    '
+    prestop=$(echo "${prestop}" | sed 's/deadline=[0-9]*/deadline=1/')
+    run timeout 30 sh -c "${stub}${prestop}"
+    [ "$status" -eq 0 ]
+    ! grep -qv '^login' "${calls}"
 }
 
 @test "${kind}/initAgent: enabled by default" {

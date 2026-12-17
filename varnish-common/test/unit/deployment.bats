@@ -120,6 +120,41 @@ rollingUpdate:
     [ "${actual}" == "ubuntu:24.04" ]
 }
 
+@test "Deployment/agent: baseUrl with a double quote and a colon-space renders valid YAML and round-trips" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set 'server.kind=Deployment' \
+        --set 'server.agent.enabled=true' \
+        --set-json 'server.baseUrl="http://example.com/\"a\": b\\n"' \
+        --namespace default \
+        --show-only templates/deployment.yaml \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r '.spec.template.spec.containers[] | select(.name == "varnish-enterprise-agent") | .env[] | select(.name == "VARNISH_CONTROLLER_BASE_URL") | .value' | tee -a /dev/stderr)
+
+    [ "${actual}" == 'http://example.com/"a": b\n' ]
+}
+
+@test "Deployment/agent: baseUrl is derived from the Pod IP and server.http.port" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    for case in '6081=http://$(VARNISH_CONTROLLER_VARNISH_HOST):6081' \
+                '80=http://$(VARNISH_CONTROLLER_VARNISH_HOST)' \
+                '"8080"=http://$(VARNISH_CONTROLLER_VARNISH_HOST):8080'; do
+        local actual=$((helm template \
+            --set 'server.kind=Deployment' \
+            --set 'server.agent.enabled=true' \
+            --set-json "server.http.port=${case%%=*}" \
+            --namespace default \
+            --show-only templates/deployment.yaml \
+            . || render_failed) | tee -a /dev/stderr |
+            yq -r '.spec.template.spec.containers[] | select(.name == "varnish-enterprise-agent") | .env[] | select(.name == "VARNISH_CONTROLLER_BASE_URL") | .value' | tee -a /dev/stderr)
+        [ "${actual}" == "${case#*=}" ]
+    done
+}
+
 @test "Deployment/agent/persistence: cannot be enabled" {
     skip_unless_enterprise
     cd "$(chart_dir)"
