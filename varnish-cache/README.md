@@ -215,6 +215,10 @@ Extra containers that need the varnishd CLI mount the `<release>-config-shared` 
 
 Both charts now declare `kubeVersion: ">=1.23.0-0"`, and the fallbacks to `autoscaling/v1`, `autoscaling/v2beta*`, `networking.k8s.io/v1beta1` and `extensions/v1beta1` are gone. On an older cluster, `helm install` and `helm upgrade` fail before anything is applied, with `chart requires kubeVersion: >=1.23.0-0 which is incompatible with Kubernetes v1.22.x`. Stay on 1.11 until the cluster is upgraded. `helm template` without `--kube-version` assumes a recent version and is not affected.
 
+#### To 1.12.0: the Service is a ClusterIP by default
+
+`server.service.type` defaults to `ClusterIP`, not `NodePort`. A release that did not set it loses its node ports on upgrade, also when it sets `server.service.http.nodePort`, `server.service.https.nodePort` or the `nodePort` of an extra Service: these are ignored unless the type is `NodePort`. Set `server.service.type: NodePort` to keep reaching Varnish through the nodes.
+
 #### To 1.9.0: user and group changed from 999 to 1000
 
 The chart version jumps from 0.1.x to 1.9.0, as `varnish-cache` and `varnish-enterprise` are now released together, with the same version.
@@ -1445,9 +1449,9 @@ Applies extra annotations to the Service. The value can be set as either an obje
 **server.service.type**
 
 - Type: string
-- Default: `NodePort`
+- Default: `ClusterIP`
 
-Sets the type of the Service. Can be either `CluterIP`, `LoadBalancer`, or `NodePort`.
+Sets the type of the Service. Can be either `ClusterIP`, `LoadBalancer`, or `NodePort`.
 
 **server.service.internalTrafficPolicy**
 
@@ -1464,7 +1468,8 @@ Sets the internal traffic policy for this service. InternalTrafficPolicy describ
 
 Sets the external traffic policy for this service. externalTrafficPolicy describes how nodes distribute service
  traffic they receive on one of the Service's "externally-facing" addresses (NodePorts, ExternalIPs, and
- LoadBalancer IPs). Can be set to `Local` or `Cluster`
+ LoadBalancer IPs). Can be set to `Local` or `Cluster`. Only rendered when `server.service.type` is `NodePort` or
+ `LoadBalancer`.
 
 **server.service.clusterIP**
 

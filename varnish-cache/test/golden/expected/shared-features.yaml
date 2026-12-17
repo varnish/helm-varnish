@@ -42,9 +42,8 @@ metadata:
     app.kubernetes.io/version: "APP_VERSION"
     app.kubernetes.io/managed-by: Helm
 spec:
-  type: NodePort
+  type: ClusterIP
   internalTrafficPolicy: Cluster
-  externalTrafficPolicy: Cluster
   ports:
     - name: http
       port: 80
