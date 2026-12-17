@@ -19,6 +19,10 @@ server:
     - name: proxy
       proto: PROXY
       port: 8088
+    - name: proxy-sock
+      path: /tmp/varnish-proxy.sock
+      mode: "0700"
+      proto: PROXY
   extraEnvs:
     FOO: bar
   extraArgs:

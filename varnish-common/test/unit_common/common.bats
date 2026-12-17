@@ -490,7 +490,7 @@ release-namespace: {{ .Release.Namespace }}
         --set 'server.startupProbe=' \
         --set 'server.readinessProbe=' \
         --set 'server.livenessProbe=' \
-        --set 'server.service.http.enabled=false' \
+        --set 'server.service.enabled=false' \
         --namespace default \
         --show-only ${template} \
         . || render_failed) |
@@ -558,6 +558,38 @@ release-namespace: {{ .Release.Namespace }}
     [ "${actual}" == '{"tcpSocket":{"port":6081}}' ]
 }
 
+@test "${kind}/readinessProbe: can be configured with only httpGet" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.readinessProbe.httpGet.path=/health' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+            .readinessProbe | pick(["tcpSocket","httpGet"])' | tee -a /dev/stderr)
+
+    [ "${actual}" == '{"httpGet":{"port":6081,"path":"/health"}}' ]
+}
+
+@test "${kind}/livenessProbe: can be configured with only httpGet" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.livenessProbe.httpGet.path=/health' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+            .livenessProbe | pick(["tcpSocket","httpGet"])' | tee -a /dev/stderr)
+
+    [ "${actual}" == '{"httpGet":{"port":6081,"path":"/health"}}' ]
+}
+
 @test "${kind}/http: cannot be disabled without disabling startupProbe" {
     cd "$(chart_dir)"
 
@@ -567,12 +599,12 @@ release-namespace: {{ .Release.Namespace }}
         --set 'server.startupProbe.initialDelaySeconds=' \
         --set 'server.readinessProbe=' \
         --set 'server.livenessProbe=' \
-        --set 'server.service.http.enabled=false' \
+        --set 'server.service.enabled=false' \
         --namespace default \
         --show-only ${template} \
         . || true) 2>&1 |
         tee -a /dev/stderr)
-    [[ "${actual}" == *"HTTP support must be enabled to enable startupProbe"* ]]
+    [[ "${actual}" == *"'server.startupProbe' needs a listener to probe"* ]]
 }
 
 @test "${kind}/http: cannot be disabled without disabling readinessProbe" {
@@ -582,12 +614,12 @@ release-namespace: {{ .Release.Namespace }}
         --set "server.kind=${kind}" \
         --set 'server.http.enabled=false' \
         --set 'server.livenessProbe=' \
-        --set 'server.service.http.enabled=false' \
+        --set 'server.service.enabled=false' \
         --namespace default \
         --show-only ${template} \
         . || true) 2>&1 |
         tee -a /dev/stderr)
-    [[ "${actual}" == *"HTTP support must be enabled to enable readinessProbe"* ]]
+    [[ "${actual}" == *"'server.readinessProbe' needs a listener to probe"* ]]
 }
 
 @test "${kind}/http: cannot be disabled without disabling livenessProbe" {
@@ -597,15 +629,15 @@ release-namespace: {{ .Release.Namespace }}
         --set "server.kind=${kind}" \
         --set 'server.http.enabled=false' \
         --set 'server.readinessProbe=' \
-        --set 'server.service.http.enabled=false' \
+        --set 'server.service.enabled=false' \
         --namespace default \
         --show-only ${template} \
         . || true) 2>&1 |
         tee -a /dev/stderr)
-    [[ "${actual}" == *"HTTP support must be enabled to enable livenessProbe"* ]]
+    [[ "${actual}" == *"'server.livenessProbe' needs a listener to probe"* ]]
 }
 
-@test "${kind}/http: cannot be disabled without disabling http service" {
+@test "${kind}/service: fails with no listener" {
     cd "$(chart_dir)"
 
     local actual=$((helm template \
@@ -617,7 +649,7 @@ release-namespace: {{ .Release.Namespace }}
         --show-only ${template} \
         . || true) 2>&1 |
         tee -a /dev/stderr)
-    [[ "${actual}" == *"HTTP support must be enabled"* ]]
+    [[ "${actual}" == *"The Service has no port"* ]]
 }
 
 @test "${kind}/tls: can be enabled" {
@@ -770,6 +802,178 @@ release-namespace: {{ .Release.Namespace }}
         yq -r -o=json -I=0 '.env[]? | select(.name == "VARNISH_TLS_CFG")' |
             tee -a /dev/stderr)
     [ "${actual}" == "" ]
+}
+
+@test "${kind}/tls-only: default values plus server.http.enabled=false and server.tls.enabled=true render" {
+    cd "$(chart_dir)"
+
+    local objects=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.http.enabled=false' \
+        --set 'server.tls.enabled=true' \
+        --namespace default \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local actual=$(echo "$objects" |
+        yq -r 'select(.kind == "'"${kind}"'") | .kind' |
+            tee -a /dev/stderr)
+    [ "${actual}" == "${kind}" ]
+
+    local actual=$(echo "$objects" |
+        yq -r -o=json -I=0 'select(.kind == "Service") | .spec.ports' |
+            tee -a /dev/stderr)
+    [ "${actual}" == '[{"name":"https","port":443,"targetPort":6443}]' ]
+
+    local container=$(echo "$objects" |
+        yq -r -o=json -I=0 '
+            select(.kind == "'"${kind}"'") |
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'")' |
+            tee -a /dev/stderr)
+
+    local actual=$(echo "$container" |
+        yq -r -o=json -I=0 '.ports | map(.name)' |
+            tee -a /dev/stderr)
+    [ "${actual}" == '["https"]' ]
+
+    local actual=$(echo "$container" |
+        yq -r -o=json -I=0 '.command' |
+            tee -a /dev/stderr)
+    [[ "${actual}" == *'"-a","https=0.0.0.0:6443,https"'* ]]
+    [[ "${actual}" != *'http='* ]]
+}
+
+@test "${kind}/tls-only: probes target server.tls.port" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.http.enabled=false' \
+        --set 'server.tls.enabled=true' \
+        --set 'server.tls.port=8443' \
+        --set 'server.startupProbe.periodSeconds=5' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+            [.startupProbe, .livenessProbe, .readinessProbe] | map(.tcpSocket.port)' | tee -a /dev/stderr)
+
+    [ "${actual}" == '[8443,8443,8443]' ]
+}
+
+@test "${kind}/tls-only: httpGet probe gets scheme HTTPS" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.http.enabled=false' \
+        --set 'server.tls.enabled=true' \
+        --set 'server.readinessProbe.httpGet.path=/healthz' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+            .readinessProbe.httpGet' | tee -a /dev/stderr)
+
+    [ "${actual}" == '{"port":6443,"path":"/healthz","scheme":"HTTPS"}' ]
+}
+
+@test "${kind}/tls-only: a bare httpGet key gets scheme HTTPS" {
+    cd "$(chart_dir)"
+
+    local values="${BATS_TEST_TMPDIR}/values.yaml"
+    printf 'server:\n  readinessProbe:\n    httpGet:\n  startupProbe:\n    httpGet:\n' > "${values}"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.http.enabled=false' \
+        --set 'server.tls.enabled=true' \
+        -f "${values}" \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+            [.readinessProbe.httpGet, .startupProbe.httpGet]' | tee -a /dev/stderr)
+
+    [ "${actual}" == '[{"port":6443,"path":"/","scheme":"HTTPS"},{"port":6443,"path":"/","scheme":"HTTPS"}]' ]
+}
+
+@test "${kind}/tls-only: an empty or null httpGet scheme gets scheme HTTPS" {
+    cd "$(chart_dir)"
+
+    for scheme in '""' 'null'; do
+        local actual=$((helm template \
+            --set "server.kind=${kind}" \
+            --set 'server.http.enabled=false' \
+            --set 'server.tls.enabled=true' \
+            --set-json "server.readinessProbe.httpGet={\"path\":\"/healthz\",\"scheme\":${scheme}}" \
+            --namespace default \
+            --show-only ${template} \
+            . || render_failed) | tee -a /dev/stderr |
+            yq -r -o=json -I=0 '
+                .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+                .readinessProbe.httpGet' | tee -a /dev/stderr)
+
+        [ "${actual}" == '{"port":6443,"path":"/healthz","scheme":"HTTPS"}' ]
+    done
+}
+
+@test "${kind}/tls-only: httpGet probe keeps the scheme set by the user" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.http.enabled=false' \
+        --set 'server.tls.enabled=true' \
+        --set 'server.readinessProbe.httpGet.path=/healthz' \
+        --set 'server.readinessProbe.httpGet.scheme=HTTP' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+            .readinessProbe.httpGet.scheme' | tee -a /dev/stderr)
+
+    [ "${actual}" == 'HTTP' ]
+}
+
+@test "${kind}/tls: httpGet probe keeps HTTP when both listeners are enabled" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.tls.enabled=true' \
+        --set 'server.readinessProbe.httpGet.path=/healthz' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+            .readinessProbe.httpGet' | tee -a /dev/stderr)
+
+    [ "${actual}" == '{"port":6081,"path":"/healthz"}' ]
+}
+
+@test "${kind}/tls-only: exec probe renders without any listener" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.http.enabled=false' \
+        --set 'server.service.enabled=false' \
+        --set 'server.livenessProbe=' \
+        --set-string 'server.readinessProbe.exec.command[0]=true' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+            .readinessProbe | [.exec.command, .tcpSocket]' | tee -a /dev/stderr)
+
+    [ "${actual}" == '[["true"],null]' ]
 }
 
 @test "${kind}/admin: enabled by default" {
@@ -1207,6 +1411,109 @@ release-namespace: {{ .Release.Namespace }}
             jq -r -c '.[index(["-a", "althttp=/tmp/varnish.sock"]) + 1]' |
             tee -a /dev/stderr)
     [ "${actual}" == 'althttp=/tmp/varnish.sock' ]
+}
+
+@test "${kind}/extraListens: path entry adds -a name=/path and no containerPort" {
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.extraListens[0].name=sock' \
+        --set 'server.extraListens[0].path=/tmp/varnish.sock' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local container=$(echo "$object" |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'")' |
+            tee -a /dev/stderr)
+
+    local actual=$(echo "$container" |
+        yq -o=json -I=0 '.command' |
+            jq -r -c '.[index(["-a", "sock=/tmp/varnish.sock"]) + 1]' |
+            tee -a /dev/stderr)
+    [ "${actual}" == 'sock=/tmp/varnish.sock' ]
+
+    # A UNIX domain socket has no container port
+    local actual=$(echo "$container" |
+        yq -o=json -I=0 '.ports' |
+            jq -c 'map(.name)' |
+            tee -a /dev/stderr)
+    [ "${actual}" == '["http"]' ]
+
+    local actual=$(echo "$container" |
+        yq -o=json -I=0 '.ports' |
+            jq -c 'map(.containerPort)' |
+            tee -a /dev/stderr)
+    [ "${actual}" == '[6081]' ]
+}
+
+@test "${kind}/extraListens: mixed port and path entries render one container port" {
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.extraListens[0].name=proxy' \
+        --set 'server.extraListens[0].port=8088' \
+        --set 'server.extraListens[0].hostPort=8088' \
+        --set 'server.extraListens[1].name=sock' \
+        --set 'server.extraListens[1].path=/tmp/varnish.sock' \
+        --set 'server.extraListens[1].hostPort=9999' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local container=$(echo "$object" |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'")' |
+            tee -a /dev/stderr)
+
+    local actual=$(echo "$container" |
+        yq -o=json -I=0 '.ports' |
+            jq -c 'map(.name)' |
+            tee -a /dev/stderr)
+    [ "${actual}" == '["http","extra-proxy"]' ]
+
+    local actual=$(echo "$container" |
+        yq -o=json -I=0 '.ports' |
+            jq -c 'map(.containerPort)' |
+            tee -a /dev/stderr)
+    [ "${actual}" == '[6081,8088]' ]
+
+    # hostPort only applies to TCP listens: the one of the path entry is dropped
+    local actual=$(echo "$container" |
+        yq -o=json -I=0 '.ports' |
+            jq -c 'map(.hostPort)' |
+            tee -a /dev/stderr)
+    [ "${actual}" == '[null,8088]' ]
+
+    local actual=$(echo "$container" |
+        yq -o=json -I=0 '.command' |
+            jq -r -c '.[index(["-a", "proxy=:8088"]) + 1]' |
+            tee -a /dev/stderr)
+    [ "${actual}" == 'proxy=:8088' ]
+
+    local actual=$(echo "$container" |
+        yq -o=json -I=0 '.command' |
+            jq -r -c '.[index(["-a", "sock=/tmp/varnish.sock"]) + 1]' |
+            tee -a /dev/stderr)
+    [ "${actual}" == 'sock=/tmp/varnish.sock' ]
+}
+
+@test "${kind}/extraListens: path entry without name fails" {
+    cd "$(chart_dir)"
+
+    run helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.extraListens[0].path=/tmp/varnish.sock' \
+        --namespace default \
+        --show-only ${template} \
+        .
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"Name must be set in extraListens: 'server.extraListens[].name'"* ]]
 }
 
 @test "${kind}/extraEnvs: can be configured" {
@@ -2893,6 +3200,288 @@ vcl.use vcl_main
     [ "${actual}" == "null" ]
 }
 
+@test "${kind}/readinessProbe: httpGet without a path keeps its other fields" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.readinessProbe.httpGet.scheme=HTTPS' \
+        --set 'server.readinessProbe.httpGet.httpHeaders[0].name=Host' \
+        --set 'server.readinessProbe.httpGet.httpHeaders[0].value=example.com' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+            .readinessProbe.httpGet' | tee -a /dev/stderr)
+
+    [ "${actual}" == '{"port":6081,"httpHeaders":[{"name":"Host","value":"example.com"}],"path":"/","scheme":"HTTPS"}' ]
+}
+
+@test "${kind}/readinessProbe: fails with more than one handler" {
+    cd "$(chart_dir)"
+
+    run helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.readinessProbe.tcpSocket.port=6081' \
+        --set 'server.readinessProbe.httpGet.path=/health' \
+        --namespace default \
+        --show-only ${template} \
+        .
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"'server.readinessProbe' sets more than one handler (tcpSocket, httpGet): keep one and remove the others"* ]]
+
+    run helm template \
+        --set "server.kind=${kind}" \
+        --set-json 'server.readinessProbe={"exec":{"command":["true"]},"httpGet":{"path":"/healthz"}}' \
+        --namespace default \
+        --show-only ${template} \
+        .
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"sets more than one handler (exec, httpGet)"* ]]
+}
+
+@test "${kind}/livenessProbe: exec is rendered as given" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --set-json 'server.livenessProbe={"exec":{"command":["varnishadm","ping"]},"periodSeconds":7}' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+            .livenessProbe | pick(["exec","tcpSocket","httpGet","periodSeconds"])' | tee -a /dev/stderr)
+
+    [ "${actual}" == '{"exec":{"command":["varnishadm","ping"]},"periodSeconds":7}' ]
+}
+
+@test "${kind}/readinessProbe: grpc is rendered as given" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.readinessProbe.grpc.port=9000' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+            .readinessProbe | pick(["grpc","tcpSocket","httpGet"])' | tee -a /dev/stderr)
+
+    [ "${actual}" == '{"grpc":{"port":9000}}' ]
+}
+
+@test "${kind}/http: can be disabled with exec probes" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.http.enabled=false' \
+        --set 'server.service.enabled=false' \
+        --set-json 'server.startupProbe={"exec":{"command":["varnishadm","ping"]}}' \
+        --set-json 'server.readinessProbe={"exec":{"command":["varnishadm","ping"]}}' \
+        --set-json 'server.livenessProbe={"exec":{"command":["varnishadm","ping"]}}' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+            [.startupProbe, .readinessProbe, .livenessProbe] | map(pick(["exec","tcpSocket","httpGet"]))' | tee -a /dev/stderr)
+
+    [ "${actual}" == '[{"exec":{"command":["varnishadm","ping"]}},{"exec":{"command":["varnishadm","ping"]}},{"exec":{"command":["varnishadm","ping"]}}]' ]
+}
+
+@test "${kind}/readinessProbe: a null httpGet from a later values file keeps httpGet with the default path" {
+    cd "$(chart_dir)"
+
+    local base="${BATS_TEST_TMPDIR}/base.yaml"
+    local overlay="${BATS_TEST_TMPDIR}/overlay.yaml"
+    printf 'server:\n  readinessProbe:\n    httpGet:\n      path: /health\n' > "${base}"
+    printf 'server:\n  readinessProbe:\n    httpGet: null\n' > "${overlay}"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        -f "${base}" \
+        -f "${overlay}" \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+            .readinessProbe | pick(["tcpSocket","httpGet"])' | tee -a /dev/stderr)
+
+    [ "${actual}" == '{"httpGet":{"port":6081,"path":"/"}}' ]
+}
+
+@test "${kind}/readinessProbe: a null tcpSocket is unset" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --set-json 'server.readinessProbe={"tcpSocket":null,"httpGet":{"path":"/healthz"}}' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+            .readinessProbe | pick(["tcpSocket","httpGet"])' | tee -a /dev/stderr)
+
+    [ "${actual}" == '{"httpGet":{"port":6081,"path":"/healthz"}}' ]
+}
+
+@test "${kind}/livenessProbe: a null exec falls back to tcpSocket" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --set-json 'server.livenessProbe={"exec":null}' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+            .livenessProbe | pick(["exec","tcpSocket"])' | tee -a /dev/stderr)
+
+    [ "${actual}" == '{"tcpSocket":{"port":6081}}' ]
+}
+
+@test "${kind}/readinessProbe: a null httpGet next to another handler fails" {
+    cd "$(chart_dir)"
+
+    run helm template \
+        --set "server.kind=${kind}" \
+        --set-json 'server.readinessProbe={"exec":{"command":["true"]},"httpGet":null}' \
+        --namespace default \
+        --show-only ${template} \
+        .
+    [ "${status}" -ne 0 ]
+    [[ "${output}" == *"'server.readinessProbe' sets more than one handler (exec, httpGet): keep one and remove the others"* ]]
+}
+
+@test "${kind}/startupProbe: an empty httpGet map enables httpGet" {
+    cd "$(chart_dir)"
+
+    local values="${BATS_TEST_TMPDIR}/values.yaml"
+    printf 'server:\n  startupProbe:\n    httpGet: {}\n' > "${values}"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        -f "${values}" \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+            .startupProbe' | tee -a /dev/stderr)
+
+    [ "${actual}" == '{"httpGet":{"port":6081,"path":"/"}}' ]
+}
+
+@test "${kind}/readinessProbe: a bare httpGet key enables httpGet" {
+    cd "$(chart_dir)"
+
+    local values="${BATS_TEST_TMPDIR}/values.yaml"
+    printf 'server:\n  readinessProbe:\n    httpGet:\n' > "${values}"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        -f "${values}" \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+            .readinessProbe | pick(["tcpSocket","httpGet"])' | tee -a /dev/stderr)
+
+    [ "${actual}" == '{"httpGet":{"port":6081,"path":"/"}}' ]
+}
+
+@test "${kind}/livenessProbe: a null httpGet from --set-json enables httpGet" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --set-json 'server.livenessProbe.httpGet=null' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+            .livenessProbe | pick(["tcpSocket","httpGet"])' | tee -a /dev/stderr)
+
+    [ "${actual}" == '{"httpGet":{"port":6081,"path":"/"}}' ]
+}
+
+@test "${kind}/startupProbe: a bare httpGet key alone enables httpGet" {
+    cd "$(chart_dir)"
+
+    local values="${BATS_TEST_TMPDIR}/values.yaml"
+    printf 'server:\n  startupProbe:\n    httpGet:\n' > "${values}"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        -f "${values}" \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+            .startupProbe' | tee -a /dev/stderr)
+
+    [ "${actual}" == '{"httpGet":{"port":6081,"path":"/"}}' ]
+}
+
+@test "${kind}/startupProbe: with only null exec, grpc and tcpSocket there is no probe" {
+    cd "$(chart_dir)"
+
+    local values="${BATS_TEST_TMPDIR}/values.yaml"
+    printf 'server:\n  startupProbe:\n    tcpSocket:\n    exec: null\n    grpc: ~\n' > "${values}"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        -f "${values}" \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+            has("startupProbe")' | tee -a /dev/stderr)
+
+    [ "${actual}" == 'false' ]
+}
+
+@test "${kind}/readinessProbe: a handler set to true is counted and rendered" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.readinessProbe.httpGet=true' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+            .readinessProbe | pick(["tcpSocket","httpGet"])' | tee -a /dev/stderr)
+
+    [ "${actual}" == '{"httpGet":{"port":6081,"path":"/"}}' ]
+}
+
+@test "${kind}/readinessProbe: a handler set to false still counts as a handler" {
+    cd "$(chart_dir)"
+
+    run helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.readinessProbe.tcpSocket=false' \
+        --set 'server.readinessProbe.httpGet.path=/h' \
+        --namespace default \
+        --show-only ${template} \
+        .
+    [ "${status}" -ne 0 ]
+    [[ "${output}" == *"'server.readinessProbe' sets more than one handler (tcpSocket, httpGet): keep one and remove the others"* ]]
+}
+
 @test "${kind}/resources: inherits resources from global and server" {
     cd "$(chart_dir)"
 
@@ -4355,7 +4944,7 @@ env: {
     [ "${actual}" == "8090" ]
 }
 
-@test "${kind}/agent: cannot be enabled when http port is disabled" {
+@test "${kind}/agent: still fails without HTTP" {
     skip_unless_enterprise
     cd "$(chart_dir)"
 
@@ -4363,9 +4952,7 @@ env: {
         --set "server.kind=${kind}" \
         --set 'server.agent.enabled=true' \
         --set 'server.http.enabled=false' \
-        --set 'server.service.http.enabled=false' \
-        --set 'server.livenessProbe=' \
-        --set 'server.readinessProbe=' \
+        --set 'server.tls.enabled=true' \
         --namespace default \
         --show-only ${template} \
         . || true) 2>&1 |

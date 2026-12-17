@@ -52,6 +52,28 @@ be read behind this check or one of the predicates below.
 {{- end }}
 
 {{/*
+Port the chart-managed probes target: HTTP when enabled, else TLS. Empty without a listener.
+*/}}
+{{- define "varnish-common.probePort" -}}
+{{- if .Values.server.http.enabled }}{{ .Values.server.http.port }}{{ else if .Values.server.tls.enabled }}{{ .Values.server.tls.port }}{{ end }}
+{{- end }}
+
+{{/*
+The Service exposes http when both the listener and server.service.http.enabled are on.
+*/}}
+{{- define "varnish-common.serviceHttpEnabled" -}}
+{{- if and .Values.server.http.enabled .Values.server.service.http.enabled }}true{{ end }}
+{{- end }}
+
+{{/*
+The Service exposes https when the TLS listener is on and either
+server.service.https.enabled is set or TLS is the only listener.
+*/}}
+{{- define "varnish-common.serviceHttpsEnabled" -}}
+{{- if and .Values.server.tls.enabled (or .Values.server.service.https.enabled (not .Values.server.http.enabled)) }}true{{ end }}
+{{- end }}
+
+{{/*
 MSE is enabled by default ("-") unless MSE4 is enabled.
 */}}
 {{- define "varnish-common.mseEnabled" -}}
