@@ -873,7 +873,8 @@ server:
   # Enables or disables autoscaling.
   autoscaling:
     # Enables the [HorizontalPodAutoscaling](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/) with the Varnish Enterprise Pod. `server.replicas`
-    # is ignored if autoscaling is enabled.
+    # is ignored if autoscaling is enabled. Rendering fails when `server.kind` is `DaemonSet`, which
+    # has no replicas to scale.
     # Type: boolean
     enabled: false
 
@@ -928,11 +929,15 @@ server:
     enabled: false
 
     # Sets the number or percentage of pods that must be available after the eviction.
+    # 0 is a valid value. Only one of minAvailable and maxUnavailable can be set:
+    # leave the other one empty ("").
     # Availability: v1.2.0
     # Type: string or number
     minAvailable: ""
 
     # Sets the number or percentage of pods that can be unavailable after the eviction.
+    # 0 is a valid value. Only one of minAvailable and maxUnavailable can be set:
+    # leave the other one empty ("").
     # Availability: v1.2.0
     # Type: string or number
     maxUnavailable: ""

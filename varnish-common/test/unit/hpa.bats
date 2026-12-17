@@ -160,3 +160,31 @@ scaleDown:
         tee -a /dev/stderr)
     [ "${actual}" == '[{"type":"Resources","resource":{"name":"cpu","target":{"type":"Utilization","averageUtilization":50}}}]' ]
 }
+
+@test "HorizontalPodAutoscaler: fails for a DaemonSet" {
+    cd "$(chart_dir)"
+
+    run --separate-stderr helm template \
+        --set 'server.kind=DaemonSet' \
+        --set 'server.autoscaling.enabled=true' \
+        --set 'server.autoscaling.maxReplicas=3' \
+        --namespace default \
+        --show-only templates/hpa.yaml \
+        .
+    [ "$status" -ne 0 ]
+    [[ "$stderr" == *"'server.autoscaling.enabled' cannot be enabled when 'server.kind' is 'DaemonSet'"* ]]
+    [[ "$output" != *"HorizontalPodAutoscaler"* ]]
+}
+
+@test "HorizontalPodAutoscaler: apiVersion is autoscaling/v2" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set 'server.autoscaling.enabled=true' \
+        --kube-version 1.23.0 \
+        --namespace default \
+        --show-only templates/hpa.yaml \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r '.apiVersion' | tee -a /dev/stderr)
+    [ "${actual}" == "autoscaling/v2" ]
+}

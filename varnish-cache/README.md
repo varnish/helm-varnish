@@ -8,6 +8,8 @@ For Varnish Enterprise customers, please see [Varnish Enterprise Helm Chart](htt
 
 ## Usage
 
+The chart requires Kubernetes 1.23 or later.
+
 To install the chart as `release-name` in the current namespace:
 
 ```
@@ -1213,7 +1215,7 @@ An object for configuring [HorizontalPodAutoscaling][k8s-hpa].
 - Type: boolean
 - Default: `false`
 
-Enables the [HorizontalPodAutoscaling][k8s-hpa] with the Varnish Cache Pod. `server.replicas` is ignored if autoscaling is enabled.
+Enables the [HorizontalPodAutoscaling][k8s-hpa] with the Varnish Cache Pod. `server.replicas` is ignored if autoscaling is enabled. Rendering fails when `server.kind` is `DaemonSet`, which has no replicas to scale.
 
 **server.autoscaling.minReplicas**
 
