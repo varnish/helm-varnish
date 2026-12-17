@@ -211,6 +211,10 @@ This changes the Pod template, so the Pods are replaced once during the upgrade.
 
 Extra containers that need the varnishd CLI mount the `<release>-config-shared` volume at `/etc/varnish/shared` and run `varnishadm -T 127.0.0.1:6082 -S /etc/varnish/shared/secret`. The file has mode 0644, like the Secret volume of 1.11, so a container running as another user can read it, with or without `global.podSecurityContext.fsGroup`.
 
+#### To 1.12.0: the Service is a ClusterIP by default
+
+`server.service.type` defaults to `ClusterIP`, not `NodePort`. A release that did not set it loses its node ports on upgrade, also when it sets `server.service.http.nodePort`, `server.service.https.nodePort` or the `nodePort` of an extra Service: these are ignored unless the type is `NodePort`. Set `server.service.type: NodePort` to keep reaching Varnish through the nodes.
+
 #### To 1.12.0: the default liveness probe runs varnishadm ping
 
 Without a handler, `server.livenessProbe` was a TCP check on the HTTP port. It now runs `varnishadm ping` in the Varnish Cache container, and `server.livenessProbe.failureThreshold` defaults to 7, not 3. A release that sets `httpGet`, `tcpSocket` or `exec` in `server.livenessProbe` keeps its handler, and gets the new `failureThreshold` unless it sets one.
@@ -1514,9 +1518,9 @@ Applies extra annotations to the Service. The value can be set as either an obje
 **server.service.type**
 
 - Type: string
-- Default: `NodePort`
+- Default: `ClusterIP`
 
-Sets the type of the Service. Can be either `CluterIP`, `LoadBalancer`, or `NodePort`.
+Sets the type of the Service. Can be either `ClusterIP`, `LoadBalancer`, or `NodePort`.
 
 **server.service.internalTrafficPolicy**
 
@@ -1533,7 +1537,8 @@ Sets the internal traffic policy for this service. InternalTrafficPolicy describ
 
 Sets the external traffic policy for this service. externalTrafficPolicy describes how nodes distribute service
  traffic they receive on one of the Service's "externally-facing" addresses (NodePorts, ExternalIPs, and
- LoadBalancer IPs). Can be set to `Local` or `Cluster`
+ LoadBalancer IPs). Can be set to `Local` or `Cluster`. Only rendered when `server.service.type` is `NodePort` or
+ `LoadBalancer`.
 
 **server.service.clusterIP**
 

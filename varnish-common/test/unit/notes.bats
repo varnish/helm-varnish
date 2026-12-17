@@ -23,6 +23,15 @@ notes() {
     [[ "$actual" == *"curl -i http://127.0.0.1:8080/"* ]]
 }
 
+@test "notes: default values name a ClusterIP Service, no node port lookup" {
+    cd "$(chart_dir)"
+    local fn=$(chart_name)
+
+    local actual=$(notes)
+    [[ "$actual" == *"It is exposed by the ClusterIP Service \"rel-${fn}\"."* ]]
+    [[ "$actual" != *"NODE_PORT"* ]]
+}
+
 @test "notes: a null or empty Service type is named ClusterIP" {
     cd "$(chart_dir)"
     local fn=$(chart_name)

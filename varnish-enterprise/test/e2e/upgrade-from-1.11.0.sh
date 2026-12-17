@@ -81,6 +81,13 @@ if ! actual=$(deploy "$RELEASE" "$CHART_DIR" 2>&1); then
 fi
 actual=$(get deployment "$DEPLOYMENT" -o jsonpath='{.metadata.uid}')
 [ "$actual" = "$uid" ] || fail "case 1: Deployment is not recreated" "$uid" "'$actual'"
+# The default Service type went from NodePort to ClusterIP: the Service is
+# patched in place and Kubernetes releases its node ports.
+actual=$(get service "$DEPLOYMENT" -o jsonpath='{.spec.type}')
+[ "$actual" = ClusterIP ] ||
+  fail "case 1: Service type after the upgrade" "ClusterIP" "'$actual'"
+actual=$(get service "$DEPLOYMENT" -o jsonpath='{.spec.ports[*].nodePort}')
+[ -z "$actual" ] || fail "case 1: node ports are released" "nothing" "'$actual'"
 actual=$(get deployment "$DEPLOYMENT" -o jsonpath='{.metadata.labels.helm\.sh/chart}')
 [ "$actual" = "$TO_LABEL" ] || fail "case 1: upgrade is applied" "$TO_LABEL" "'$actual'"
 actual=$(get deployment "$DEPLOYMENT" \

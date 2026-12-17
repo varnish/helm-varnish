@@ -1,7 +1,10 @@
 # NetworkPolicy and Service traffic policies.
 server:
   service:
+    type: NodePort
     internalTrafficPolicy: Local
+    http:
+      nodePort: 30080
   networkPolicy:
     enabled: true
     extraIngress:

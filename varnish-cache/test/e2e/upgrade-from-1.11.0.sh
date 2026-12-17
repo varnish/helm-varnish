@@ -119,6 +119,12 @@ actual=$(get deployment "$DEPLOYMENT" -o jsonpath='{.metadata.uid}')
   fail "Deployment is not recreated" "$deployment_uid" "'$actual'"
 actual=$(get service "$DEPLOYMENT" -o jsonpath='{.metadata.uid}')
 [ "$actual" = "$service_uid" ] || fail "Service is not recreated" "$service_uid" "'$actual'"
+# The default Service type went from NodePort to ClusterIP: the Service is
+# patched in place and Kubernetes releases its node ports.
+actual=$(get service "$DEPLOYMENT" -o jsonpath='{.spec.type}')
+[ "$actual" = ClusterIP ] || fail "Service type after the upgrade" "ClusterIP" "'$actual'"
+actual=$(get service "$DEPLOYMENT" -o jsonpath='{.spec.ports[*].nodePort}')
+[ -z "$actual" ] || fail "node ports are released" "nothing" "'$actual'"
 
 pod=$(new_pods)
 [ "$(echo "$pod" | grep -c . || true)" = 1 ] || fail "Pods after the upgrade" "1 new Pod" "'$pod'"
