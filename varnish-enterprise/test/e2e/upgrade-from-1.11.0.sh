@@ -81,6 +81,13 @@ if ! actual=$(deploy "$RELEASE" "$CHART_DIR" 2>&1); then
 fi
 actual=$(get deployment "$DEPLOYMENT" -o jsonpath='{.metadata.uid}')
 [ "$actual" = "$uid" ] || fail "case 1: Deployment is not recreated" "$uid" "'$actual'"
+# The default Service type went from NodePort to ClusterIP: the Service is
+# patched in place and Kubernetes releases its node ports.
+actual=$(get service "$DEPLOYMENT" -o jsonpath='{.spec.type}')
+[ "$actual" = ClusterIP ] ||
+  fail "case 1: Service type after the upgrade" "ClusterIP" "'$actual'"
+actual=$(get service "$DEPLOYMENT" -o jsonpath='{.spec.ports[*].nodePort}')
+[ -z "$actual" ] || fail "case 1: node ports are released" "nothing" "'$actual'"
 actual=$(get deployment "$DEPLOYMENT" -o jsonpath='{.metadata.labels.helm\.sh/chart}')
 [ "$actual" = "$TO_LABEL" ] || fail "case 1: upgrade is applied" "$TO_LABEL" "'$actual'"
 actual=$(get deployment "$DEPLOYMENT" \
@@ -93,6 +100,14 @@ actual=$(get deployment "$DEPLOYMENT" -o json |
     | .command | .[index("-S") + 1]')
 [ "$actual" = "$SECRET_FILE" ] ||
   fail "case 1: varnishd reads the generated secret" "$SECRET_FILE" "'$actual'"
+# Pods do not start here: the Varnish Cache chart has the same probe, and runs it.
+actual=$(get deployment "$DEPLOYMENT" -o json |
+  jq -c '.spec.template.spec.containers[]
+    | select(.name == "varnish-enterprise")
+    | .livenessProbe.exec.command')
+expected='["/bin/sh","-c","exec varnishadm -n \"$VARNISH_WORKDIR\" ping"]'
+[ "$actual" = "$expected" ] ||
+  fail "case 1: default liveness probe" "$expected" "'$actual'"
 echo "PASS: case 1: upgrade of a Deployment with default values from $FROM_VERSION"
 
 # Case 2: a StatefulSet with MSE4 and agent persistence. The claim templates

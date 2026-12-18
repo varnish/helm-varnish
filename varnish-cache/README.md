@@ -211,6 +211,23 @@ This changes the Pod template, so the Pods are replaced once during the upgrade.
 
 Extra containers that need the varnishd CLI mount the `<release>-config-shared` volume at `/etc/varnish/shared` and run `varnishadm -T 127.0.0.1:6082 -S /etc/varnish/shared/secret`. The file has mode 0644, like the Secret volume of 1.11, so a container running as another user can read it, with or without `global.podSecurityContext.fsGroup`.
 
+#### To 1.12.0: the Service is a ClusterIP by default
+
+`server.service.type` defaults to `ClusterIP`, not `NodePort`. A release that did not set it loses its node ports on upgrade, also when it sets `server.service.http.nodePort`, `server.service.https.nodePort` or the `nodePort` of an extra Service: these are ignored unless the type is `NodePort`. Set `server.service.type: NodePort` to keep reaching Varnish through the nodes.
+
+#### To 1.12.0: the default liveness probe runs varnishadm ping
+
+Without a handler, `server.livenessProbe` was a TCP check on the HTTP port. It now runs `varnishadm ping` in the Varnish Cache container, and `server.livenessProbe.failureThreshold` defaults to 7, not 3. A release that sets `httpGet`, `tcpSocket` or `exec` in `server.livenessProbe` keeps its handler, and gets the new `failureThreshold` unless it sets one.
+
+The new check fails while the varnishd CLI does not answer, which includes the time a slow CLI command takes: see `server.livenessProbe` before upgrading a release whose VCL takes more than a minute to load. To keep the previous probe:
+
+```yaml
+server:
+  livenessProbe:
+    tcpSocket: {}
+    failureThreshold: 3
+```
+
 #### To 1.9.0: user and group changed from 999 to 1000
 
 The chart version jumps from 0.1.x to 1.9.0, as `varnish-cache` and `varnish-enterprise` are now released together, with the same version.
@@ -1020,7 +1037,29 @@ server:
 
 - Type: object
 
-An object that confirms to the Kubernetes [readienssProbe][k8s-pod-v1-containers] definition of a Container.
+An object that conforms to the Kubernetes [readinessProbe][k8s-pod-v1-containers] definition of a Container.
+
+Without a handler, the probe is a TCP check on `server.http.port`: it tells that varnishd accepts connections, not that it serves requests. To detect a Varnish that accepts but does not serve, use `httpGet` against a route answered by the VCL:
+
+```yaml
+server:
+  readinessProbe:
+    httpGet:
+      path: /healthz
+  vclConfig: |
+    vcl 4.1;
+
+    backend default {
+      .host = "www.example.com";
+      .port = "80";
+    }
+
+    sub vcl_recv {
+      if (req.url == "/healthz") {
+        return (synth(200, "OK"));
+      }
+    }
+```
 
 **server.readinessProbe.httpGet**
 
@@ -1067,7 +1106,25 @@ Sets the number of times when a consecutive failure response is considered a fai
 
 - Type: object
 
-An object that confirms to the Kubernetes [readienssProbe][k8s-pod-v1-containers] definition of a Container.
+An object that conforms to the Kubernetes [livenessProbe][k8s-pod-v1-containers] definition of a Container.
+
+Without a handler, the probe runs `varnishadm ping` in the Varnish Cache container, with the `-n` given by `server.workDir`. It needs no listener, and fails when the varnishd manager process does not answer on its CLI within `timeoutSeconds`. That is the case when the manager hangs, and when the cache process is stuck and no longer answers the manager. A cache process that is stopped (`varnishadm stop`) does not fail it: `server.readinessProbe` then takes the Pod out of the Service. Any handler set here replaces this default.
+
+The ping does not tell that Varnish serves requests. A Varnish that accepts connections but answers none of them, for instance because all its worker threads are busy, still answers the ping, and still passes the TCP check of the default `server.readinessProbe`: no default probe detects it. Set the `httpGet` readiness probe shown in `server.readinessProbe` to take such a Pod out of the Service.
+
+The manager runs one CLI command at a time, so the probe also fails for as long as another command runs, while Varnish serves requests: a `vcl.load` with a long compilation, for instance under a low CPU limit, or with a slow `vcl_init`. This is why `failureThreshold` defaults to 7: with `periodSeconds: 10`, the container is restarted after a bit more than a minute without an answer, which is longer than the manager waits for the cache process (`cli_timeout`, 60 seconds by default). Raise `failureThreshold` when `cli_timeout` is raised or when a CLI command can take longer than that.
+
+Set `tcpSocket: {}` to get the TCP check that charts before 1.12.0 used, which does not depend on the CLI:
+
+```yaml
+server:
+  livenessProbe:
+    tcpSocket: {}
+```
+
+Do so when the image has no `varnishadm` or no `/bin/sh`. That TCP check is also the default when `server.command` is set or when `server.extraArgs` holds a `-n`, as the chart then does not know the working directory of varnishd, when `server.extraArgs` holds `-T none`, as varnishd then has no CLI listener, and when `tcpSocket` is set without a value.
+
+An `httpGet` check against a route that needs a backend is not advised here: a backend outage would restart the Pods.
 
 **server.livenessProbe.httpGet**
 
@@ -1108,9 +1165,9 @@ Sets the number of times when a consecutive successful response is considered a 
 **server.livenessProbe.failureThreshold**
 
 - Type: number
-- Default: `3`
+- Default: `7`
 
-Sets the number of times when a consecutive failure response is considered a failure and the Varnish Cache Pod is considered unhealthy (i.e., down).
+Sets the number of times when a consecutive failure response is considered a failure and the Varnish Cache Pod is considered unhealthy (i.e., down). The default leaves the varnishd CLI more than a minute to answer the default probe, see `server.livenessProbe`.
 
 **server.resources**
 
@@ -1136,15 +1193,35 @@ An object that conforms to the Kubernetes [tolerations][k8s-pod-v1-pods] definit
 - Default (template string):
     ```string
     podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          podAffinityTerm:
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: {{ include "varnish-common.name" . }}
+                app.kubernetes.io/instance: {{ .Release.Name }}
+            topologyKey: kubernetes.io/hostname
+    ```
+
+This configuration is used to fine-grain control the scheduling of the Pod. By default, the scheduler prefers to run each Varnish Cache Pod on a different node, and puts two Pods on the same node when it has no other choice. To disable this behavior, set to empty string (""). The value can be set as either an object or a template string.
+
+To require one Pod per node:
+
+```yaml
+server:
+  affinity: |
+    podAntiAffinity:
       requiredDuringSchedulingIgnoredDuringExecution:
         - labelSelector:
             matchLabels:
               app.kubernetes.io/name: {{ include "varnish-common.name" . }}
               app.kubernetes.io/instance: {{ .Release.Name }}
           topologyKey: kubernetes.io/hostname
-    ```
+```
 
-This configuration is used to fine-grain control the scheduling of the Pod. By default, this is set to ensure all Varnish Cache Pods are always run in a different node. To disable this behavior, set to empty string (""). The value can be set as either an object or a template string.
+A Pod that cannot get a node of its own then stays Pending. This includes the surge Pod of a Deployment rolling update when there are as many replicas as nodes: with fewer than four replicas the default strategy removes no old Pod first, so the rollout stalls unless `server.strategy` sets `rollingUpdate.maxUnavailable` to 1 or more, or a spare node exists.
+
+Charts before 1.12.0 required one Pod per node by default. The Pods of a release made with one of them keep that rule until they are replaced, and the scheduler applies it to the Pods that would join them on their node. The first upgrade of such a release is therefore still a rollout under the constraint above: the preferred default takes effect from the rollout after it.
 
 **server.topologySpreadConstraints**
 
@@ -1441,9 +1518,9 @@ Applies extra annotations to the Service. The value can be set as either an obje
 **server.service.type**
 
 - Type: string
-- Default: `NodePort`
+- Default: `ClusterIP`
 
-Sets the type of the Service. Can be either `CluterIP`, `LoadBalancer`, or `NodePort`.
+Sets the type of the Service. Can be either `ClusterIP`, `LoadBalancer`, or `NodePort`.
 
 **server.service.internalTrafficPolicy**
 
@@ -1460,7 +1537,8 @@ Sets the internal traffic policy for this service. InternalTrafficPolicy describ
 
 Sets the external traffic policy for this service. externalTrafficPolicy describes how nodes distribute service
  traffic they receive on one of the Service's "externally-facing" addresses (NodePorts, ExternalIPs, and
- LoadBalancer IPs). Can be set to `Local` or `Cluster`
+ LoadBalancer IPs). Can be set to `Local` or `Cluster`. Only rendered when `server.service.type` is `NodePort` or
+ `LoadBalancer`.
 
 **server.service.clusterIP**
 

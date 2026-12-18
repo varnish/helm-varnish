@@ -17,10 +17,11 @@ load _helpers
     [ "${actual}" = "443" ]
 }
 
-@test "Service/externalTrafficPolicy: defaults to Cluster" {
+@test "Service/externalTrafficPolicy: defaults to Cluster for a NodePort Service" {
     cd "$(chart_dir)"
 
     local object=$((helm template \
+        --set 'server.service.type=NodePort' \
         --namespace default \
         --show-only templates/service.yaml \
         . || render_failed) |
@@ -37,6 +38,7 @@ load _helpers
     cd "$(chart_dir)"
 
     local object=$((helm template \
+        --set 'server.service.type=LoadBalancer' \
         --set 'server.service.externalTrafficPolicy=Local' \
         --namespace default \
         --show-only templates/service.yaml \
@@ -48,6 +50,88 @@ load _helpers
         tee -a /dev/stderr)
 
     [ "${actual}" == "Local" ]
+}
+
+@test "Service/externalTrafficPolicy: not rendered for a ClusterIP Service" {
+    cd "$(chart_dir)"
+
+    # Kubernetes rejects the field on a Service that is not NodePort or
+    # LoadBalancer, the default values included.
+    local actual=$((helm template \
+        --namespace default \
+        --show-only templates/service.yaml \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r '.spec | has("externalTrafficPolicy")')
+    [ "${actual}" == "false" ]
+
+    local actual=$((helm template \
+        --set 'server.service.type=ClusterIP' \
+        --set 'server.service.clusterIP=None' \
+        --namespace default \
+        --show-only templates/service.yaml \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r '.spec | has("externalTrafficPolicy")')
+    [ "${actual}" == "false" ]
+
+    local actual=$((helm template \
+        --set 'server.service.type=null' \
+        --namespace default \
+        --show-only templates/service.yaml \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r '.spec | has("externalTrafficPolicy")')
+    [ "${actual}" == "false" ]
+}
+
+@test "Service/type: defaults to ClusterIP" {
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --namespace default \
+        --show-only templates/service.yaml \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local actual=$(echo "$object" | yq -r '.spec.type')
+    [ "${actual}" == "ClusterIP" ]
+
+    local actual=$(echo "$object" |
+        yq -r -o=json -I=0 '[.spec.ports[] | has("nodePort")] | any')
+    [ "${actual}" == "false" ]
+}
+
+@test "Service/type: NodePort with nodePort still renders" {
+    cd "$(chart_dir)"
+    local port=$(yq -r '.server.http.port' < values.yaml)
+
+    local object=$((helm template \
+        --set 'server.service.type=NodePort' \
+        --set 'server.service.http.nodePort=30080' \
+        --namespace default \
+        --show-only templates/service.yaml \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local actual=$(echo "$object" | yq -r '.spec.type')
+    [ "${actual}" == "NodePort" ]
+
+    local actual=$(echo "$object" | yq -r '.spec.externalTrafficPolicy')
+    [ "${actual}" == "Cluster" ]
+
+    local actual=$(echo "$object" | yq -r -o=json -I=0 '.spec.ports' |
+        tee -a /dev/stderr)
+    [ "${actual}" == "[{\"name\":\"http\",\"port\":80,\"targetPort\":${port},\"nodePort\":30080}]" ]
+}
+
+@test "Service/nodePort: ignored with the default type" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set 'server.service.http.nodePort=30080' \
+        --namespace default \
+        --show-only templates/service.yaml \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r '.spec.ports[0] | has("nodePort")')
+    [ "${actual}" == "false" ]
 }
 
 @test "Service/internalTrafficPolicy: follows the values default" {

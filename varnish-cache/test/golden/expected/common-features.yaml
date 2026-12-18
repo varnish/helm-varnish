@@ -143,9 +143,11 @@ spec:
               containerPort: 8088
               protocol: TCP
           livenessProbe:
-            tcpSocket:
-              port: 6081
-            failureThreshold: 3
+            exec:
+              command:
+                - varnishadm
+                - ping
+            failureThreshold: 7
             initialDelaySeconds: 30
             periodSeconds: 10
             successThreshold: 1
@@ -256,12 +258,14 @@ spec:
           name: golden-cmdfile
       affinity:
         podAntiAffinity:
-          requiredDuringSchedulingIgnoredDuringExecution:
-            - labelSelector:
-                matchLabels:
-                  app.kubernetes.io/name: golden
-                  app.kubernetes.io/instance: golden
-              topologyKey: kubernetes.io/hostname
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: golden
+                    app.kubernetes.io/instance: golden
+                topologyKey: kubernetes.io/hostname
 ---
 # Source: varnish-cache/templates/hpa.yaml
 apiVersion: autoscaling/v2

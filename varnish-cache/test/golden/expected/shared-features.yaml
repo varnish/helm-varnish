@@ -42,9 +42,8 @@ metadata:
     app.kubernetes.io/version: "APP_VERSION"
     app.kubernetes.io/managed-by: Helm
 spec:
-  type: NodePort
+  type: ClusterIP
   internalTrafficPolicy: Cluster
-  externalTrafficPolicy: Cluster
   ports:
     - name: http
       port: 80
@@ -101,9 +100,12 @@ spec:
               containerPort: 6443
               protocol: TCP
           livenessProbe:
-            tcpSocket:
-              port: 6081
-            failureThreshold: 3
+            exec:
+              command:
+                - /bin/sh
+                - -c
+                - exec varnishadm -n "$VARNISH_WORKDIR" ping
+            failureThreshold: 7
             initialDelaySeconds: 30
             periodSeconds: 10
             successThreshold: 1
@@ -237,12 +239,14 @@ spec:
           name: golden-varnish-cache-tls
       affinity:
         podAntiAffinity:
-          requiredDuringSchedulingIgnoredDuringExecution:
-            - labelSelector:
-                matchLabels:
-                  app.kubernetes.io/name: varnish-cache
-                  app.kubernetes.io/instance: golden
-              topologyKey: kubernetes.io/hostname
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: varnish-cache
+                    app.kubernetes.io/instance: golden
+                topologyKey: kubernetes.io/hostname
       terminationGracePeriodSeconds: 120
 ---
 # Source: varnish-cache/templates/tests/test-connection.yaml
