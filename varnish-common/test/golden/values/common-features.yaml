@@ -14,7 +14,7 @@ server:
   labels:
     deploy-label: x
   annotations:
-    deploy-annotation: y
+    deploy-annotation: "y"
   extraListens:
     - name: proxy
       proto: PROXY
