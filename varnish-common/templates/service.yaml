@@ -1,6 +1,7 @@
 {{- if .Values.server.service.enabled -}}
 ---
-{{- $serviceType := .Values.server.service.type | toString }}
+{{- /* Kubernetes makes a Service without a type a ClusterIP */}}
+{{- $serviceType := .Values.server.service.type | default "ClusterIP" | toString }}
 {{- $serviceClusterIP := .Values.server.service.clusterIP | toString }}
 apiVersion: v1
 kind: Service

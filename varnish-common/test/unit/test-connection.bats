@@ -348,3 +348,21 @@ STUB
         [ "${actual}" == "null" ]
     done
 }
+
+@test "test hook: headless Service without a type uses the listener port" {
+    cd "$(chart_dir)"
+    local fn=$(chart_name)
+
+    # Kubernetes makes a Service without a type a ClusterIP.
+    for type in null ''; do
+        local actual=$((helm template \
+            --set "server.service.type=${type}" \
+            --set 'server.service.clusterIP=None' \
+            --namespace default \
+            --show-only templates/tests/test-connection.yaml \
+            . || render_failed) |
+            yq -r '.spec.containers[0].command[-1]' |
+            tee -a /dev/stderr)
+        [ "${actual}" == "http://release-name-${fn}:6081/" ]
+    done
+}

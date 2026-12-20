@@ -124,7 +124,7 @@ the port of the listener, as in service.yaml.
 */}}
 {{- define "varnish-common.servicePort" -}}
 {{- $service := .Values.server.service }}
-{{- $headless := and (eq (toString $service.type) "ClusterIP") (eq (toString $service.clusterIP) "None") }}
+{{- $headless := and (eq ($service.type | default "ClusterIP" | toString) "ClusterIP") (eq (toString $service.clusterIP) "None") }}
 {{- $scheme := include "varnish-common.serviceScheme" . }}
 {{- if eq $scheme "http" }}{{ ternary .Values.server.http.port $service.http.port $headless }}
 {{- else if eq $scheme "https" }}{{ ternary .Values.server.tls.port $service.https.port $headless }}
