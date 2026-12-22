@@ -110,7 +110,6 @@ rollingUpdate:
     local actual=$((helm template \
         --set 'server.kind=Deployment' \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --set 'global.initContainer.image=ubuntu' \
         --set 'global.initContainer.tag=24.04' \
         --namespace default \
@@ -128,7 +127,6 @@ rollingUpdate:
     local actual=$((helm template \
         --set "server.kind=Deployment" \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --set 'server.agent.persistence.enabled=true' \
         --namespace default \
         --show-only templates/deployment.yaml \
@@ -145,7 +143,6 @@ rollingUpdate:
     local object=$((helm template \
         --set "server.kind=Deployment" \
         --set 'server.agent.enabled=true' \
-        --set 'server.secret=hello-varnish' \
         --set 'server.agent.persistence.enableWithVolumeName=my-varnish-controller-volume' \
         --namespace default \
         --show-only templates/deployment.yaml \
