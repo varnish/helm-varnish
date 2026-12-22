@@ -217,6 +217,17 @@ spec:
             - name: VARNISH_CLUSTER_FALLBACK
               value: "0"
           command:
+            - /bin/sh
+            - -c
+            - |
+              if [ ! -e "$0" ]; then
+                trap 'exit 143' TERM
+                echo "Waiting for the Varnish Controller agent to write $0"
+                until [ -e "$0" ]; do sleep 1; done
+                trap - TERM
+              fi
+              exec "$@"
+            - /etc/varnish/shared/agent/cmds.cli
             - /usr/sbin/varnishd
             - -F
             - -T

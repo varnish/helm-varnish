@@ -5157,6 +5157,82 @@ env: {
     [ "${actual}" == '{"fieldRef":{"fieldPath":"metadata.name"}}' ]
 }
 
+@test "${kind}/agent: varnishd waits for the command file of the agent" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    local cmdfile
+    for initAgent in true false; do
+        if [ "$initAgent" = true ]; then
+            cmdfile=/etc/varnish/shared/agent/cmds.cli
+        else
+            cmdfile='/var/lib/varnish-controller/varnish-controller-agent/$(VARNISH_CONTROLLER_AGENT_NAME)/cmds.cli'
+        fi
+
+        local command=$((helm template \
+            --set "server.kind=${kind}" \
+            --set "server.agent.enabled=true" \
+            --set "server.initAgent.enabled=${initAgent}" \
+            --set "server.secret=foobar" \
+            --namespace default \
+            --show-only ${template} \
+            . || render_failed) |
+            yq -r -o=json -I=0 '
+                .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") | .command' |
+            tee -a /dev/stderr)
+
+        local actual=$(echo "$command" |
+            jq -r -c '[.[0], .[1], .[3], .[4]]' | tee -a /dev/stderr)
+        [ "${actual}" = '["/bin/sh","-c","'"${cmdfile}"'","/usr/sbin/varnishd"]' ]
+
+        local actual=$(echo "$command" |
+            jq -r -c '.[index(["-I", "'"${cmdfile}"'"]) + 1]' | tee -a /dev/stderr)
+        [ "${actual}" = "${cmdfile}" ]
+    done
+}
+
+@test "${kind}/agent: varnishd starts once the agent wrote its command file" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    local script=$((helm template \
+        --set "server.kind=${kind}" \
+        --set "server.agent.enabled=true" \
+        --set "server.secret=foobar" \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) |
+        yq -r '.spec.template.spec.containers[]? | select(.name == "'"${chart}"'") | .command[2]' |
+        tee -a /dev/stderr)
+
+    local dir
+    dir=$(mktemp -d)
+
+    # Already there: varnishd starts right away, with its arguments.
+    : > "$dir/ready.cli"
+    run timeout 5 sh -c "$script" "$dir/ready.cli" echo varnishd -F
+    [ "$status" -eq 0 ]
+    [ "$output" = "varnishd -F" ]
+
+    # Written later, through a symbolic link like the agent does.
+    (sleep 2; : > "$dir/current.cli"; ln -s "$dir/current.cli" "$dir/later.cli") &
+    run timeout 10 sh -c "$script" "$dir/later.cli" echo varnishd -F
+    wait
+    [ "$status" -eq 0 ]
+    [ "${lines[0]}" = "Waiting for the Varnish Controller agent to write $dir/later.cli" ]
+    [ "${lines[1]}" = "varnishd -F" ]
+
+    # Never written: the container can still be stopped.
+    sh -c "$script" "$dir/never.cli" echo varnishd -F > "$dir/out" &
+    local pid=$!
+    sleep 1
+    kill -TERM "$pid"
+    local code=0
+    wait "$pid" || code=$?
+    [ "$code" -eq 143 ]
+    rm -rf "$dir"
+}
+
 @test "${kind}/agent: can be enabled without initAgent with useReleaseName" {
     skip_unless_enterprise
     cd "$(chart_dir)"
