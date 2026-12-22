@@ -183,6 +183,20 @@ server:
 
 ### Upgrading
 
+#### To 1.12.0: the varnishd secret is generated in the Pod
+
+`server.secret`, `server.secretFrom` and `server.secretFile` are removed. They are ignored when still set, and the Secret the chart created for `server.secret` and `server.secretFile` is deleted by the upgrade. A Secret referenced by `server.secretFrom` is left alone, and is no longer mounted.
+
+An init container now generates a secret per Pod at `/etc/varnish/shared/secret`, and varnishd always starts with `-S /etc/varnish/shared/secret`. The secret is regenerated when the Pod is recreated, and kept when a container restarts.
+
+This changes the Pod template, so the Pods are replaced once during the upgrade. Review your values if they rely on a known secret:
+
+- `server.command` with `-S /etc/varnish/secret`: use `-S /etc/varnish/shared/secret`.
+- `server.extraVolumeMounts`, `server.extraContainers` or `server.extraInitContainers` using the `<release>-config-secret` volume: the volume no longer exists, and the Pod is rejected.
+- `varnishadm` run from outside the Pod against an exposed `server.admin.address`: the secret is not known outside the Pod anymore.
+
+Extra containers that need the varnishd CLI mount the `<release>-config-shared` volume at `/etc/varnish/shared` and run `varnishadm -T 127.0.0.1:6082 -S /etc/varnish/shared/secret`. The file has mode 0644, like the Secret volume of 1.11, so a container running as another user can read it, with or without `global.podSecurityContext.fsGroup`.
+
 #### To 1.9.0: user and group changed from 999 to 1000
 
 The chart version jumps from 0.1.x to 1.9.0, as `varnish-cache` and `varnish-enterprise` are now released together, with the same version.
@@ -715,29 +729,6 @@ An array of objects that conforms to the Kubernetes [volumeMounts][k8s-pod-v1-co
 - Type: array of objects or template string
 
 An array of objects that conforms to the Kubernetes [volumes][k8s-pod-v1-pods] definition of a Pod. This configuration is used to define volumes to be used in `server.extraVolumeMounts`, or within `server.extraContainers`, or within `server.extraInitContainers`. The value can be set as either an array of objects or a template string.
-
-**server.secret**
-
-- Type: string
-- Required: no
-
-Sets the Varnish secret for accessing the varnishd admin interface. Either this value or `server.secretFrom` can be set.
-
-**server.secretFrom**
-
-- Type: object
-- Required: no
-
-Sets the Varnish secret from external Kubernetes secret for accessing the varnishd admin interface. Either this value or `server.secret` can be set.
-
-For example:
-
-```yaml
-server:
-  secretFrom:
-    name: secret-name
-    key: varnish-secret
-```
 
 **server.vclConfig**
 
