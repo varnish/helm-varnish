@@ -948,7 +948,7 @@ server:
 
     # Enables or disables the Varnish HTTP service.
     http:
-      # Enables HTTP service.
+      # Enables HTTP service. Ignored when `server.http.enabled` is false.
       # Type: boolean
       enabled: true
 
@@ -963,7 +963,8 @@ server:
 
     # Enables or disables the Varnish HTTPS service.
     https:
-      # Enables HTTPS service. Requires `server.tls.enabled` to be enabled.
+      # Enables HTTPS service. Ignored when `server.tls.enabled` is false. Always exposed when
+      # TLS is the only listener (`server.http.enabled` is false).
       # Type: boolean
       enabled: false
 
@@ -1009,6 +1010,8 @@ server:
 
   ingress:
     # Enables the [Ingress](https://kubernetes.io/docs/concepts/services-networking/ingress/) for Varnish Enterprise.
+    # With TLS as the only listener (`server.http.enabled` is false) the backend is the `https`
+    # Service port; the ingress controller must be told to speak HTTPS to the backend.
     # Type: boolean
     enabled: false
 
@@ -1077,6 +1080,19 @@ server:
 
   # An object that conforms to the Kubernetes [startupProbe](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#containers) definition
   # of a Container
+  #
+  # A probe takes one handler. Without one, the probe is a `tcpSocket` check on
+  # `server.http.port`. With `tcpSocket` or `httpGet`, the port is always
+  # `server.http.port`. When `server.http.enabled` is false, these probes target
+  # `server.tls.port` instead, and an `httpGet` probe defaults to `scheme: HTTPS`.
+  # An `exec` or `grpc` handler is rendered as given and needs no listener.
+  # Setting more than one handler fails: keep one and remove the others. An `exec`,
+  # `grpc` or `tcpSocket` set to `null` is dropped. An `httpGet` key counts as soon as
+  # it is present: a bare `httpGet:`, `httpGet: null` and `httpGet: {}` all give an
+  # HTTP check on the path `/`. A values file can therefore not drop an `httpGet`
+  # set by an earlier one with `null`: remove it where it is set. A probe left with
+  # no handler and no other setting is not rendered, which is the case of the
+  # default `startupProbe`.
   # Availability: v1.1.0
   # Example:
   #   startupProbe:

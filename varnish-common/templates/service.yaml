@@ -26,13 +26,16 @@ spec:
   {{- if .Values.server.service.loadBalancerIP }}
   loadBalancerIP: {{ .Values.server.service.loadBalancerIP }}
   {{- end }}
+  {{- $headless := and (eq $serviceType "ClusterIP") (eq $serviceClusterIP "None") }}
+  {{- $http := include "varnish-common.serviceHttpEnabled" . }}
+  {{- $https := include "varnish-common.serviceHttpsEnabled" . }}
+  {{- if not (or $http $https .Values.server.service.extraServices $headless) }}
+  {{- fail "The Service has no port: enable 'server.http.enabled' with 'server.service.http.enabled', or 'server.tls.enabled', or disable 'server.service.enabled'" }}
+  {{- end }}
   ports:
-  {{- if .Values.server.service.http.enabled }}
-  {{- if (not .Values.server.http.enabled) }}
-  {{ fail "HTTP support must be enabled in values to enable HTTP service: 'server.http.enabled'" }}
-  {{- else }}
+  {{- if $http }}
     - name: http
-      {{- if and (eq $serviceType "ClusterIP") (eq $serviceClusterIP "None") }}
+      {{- if $headless }}
       port: {{ .Values.server.http.port }}
       {{- else }}
       port: {{ .Values.server.service.http.port }}
@@ -42,13 +45,9 @@ spec:
       nodePort: {{ .Values.server.service.http.nodePort }}
       {{- end }}
   {{- end }}
-  {{- end }}
-  {{- if .Values.server.service.https.enabled }}
-  {{- if (not .Values.server.tls.enabled) }}
-  {{ fail "TLS support must be enabled in values to enable HTTPS service: 'server.tls.enabled'" }}
-  {{- else }}
+  {{- if $https }}
     - name: https
-      {{- if and (eq $serviceType "ClusterIP") (eq $serviceClusterIP "None") }}
+      {{- if $headless }}
       port: {{ .Values.server.tls.port }}
       {{- else }}
       port: {{ .Values.server.service.https.port }}
@@ -58,7 +57,6 @@ spec:
       nodePort: {{ .Values.server.service.https.nodePort }}
       {{- end }}
   {{- end }}
-  {{- end }}
   {{- range .Values.server.service.extraServices }}
   {{- if not .name }}
   {{ fail "Name must be set in extraServices: 'server.service.extraServices[].name'" }}
@@ -67,7 +65,7 @@ spec:
   {{ fail "Target port must be set in extraServices: 'server.service.extraServices[].targetPort'" }}
   {{- end }}
     - name: extra-{{ .name }}
-      {{- if and (eq $serviceType "ClusterIP") (eq $serviceClusterIP "None") }}
+      {{- if $headless }}
       port: {{ .targetPort }}
       {{- else if not .port }}
       {{ fail "Port must be set in extraServices: 'server.service.extraServices[].port'" }}

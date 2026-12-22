@@ -1,0 +1,13 @@
+# TLS as the only listener: probes, Service and Ingress follow it.
+server:
+  http:
+    enabled: false
+  tls:
+    enabled: true
+  readinessProbe:
+    httpGet:
+      path: /healthz
+  ingress:
+    enabled: true
+    hosts:
+      - host: example.com
