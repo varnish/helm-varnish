@@ -206,3 +206,22 @@ load _helpers
 
     [ "${actual}" == '{"svc":"one"}' ]
 }
+
+@test "Service: headless without a type uses the listener port" {
+    cd "$(chart_dir)"
+
+    # Kubernetes makes a Service without a type a ClusterIP.
+    for type in null ''; do
+        local object=$((helm template \
+            --set "server.service.type=${type}" \
+            --set 'server.service.clusterIP=None' \
+            --namespace default \
+            --show-only templates/service.yaml \
+            . || render_failed) |
+            tee -a /dev/stderr)
+        local actual=$(echo "$object" | yq -r '.spec.ports[0].port')
+        [ "${actual}" = "6081" ]
+        actual=$(echo "$object" | yq -r '.spec.type')
+        [ "${actual}" = "null" ]
+    done
+}

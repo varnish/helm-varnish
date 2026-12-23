@@ -3,6 +3,10 @@ apiVersion: v2
 name: varnish-cache
 description: Varnish Cache Helm chart
 type: application
+home: https://varnish-cache.org
+icon: https://docs.varnish-software.com/images/varnish-core-symbol-color.svg
+sources:
+  - https://github.com/varnish/helm-varnish
 kubeVersion: ">=1.23.0-0"
 version: 1.12.0
 appVersion: 9.1.1

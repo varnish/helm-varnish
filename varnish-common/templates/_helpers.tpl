@@ -109,6 +109,29 @@ server.service.https.enabled is set or TLS is the only listener.
 {{- end }}
 
 {{/*
+Scheme to reach Varnish through the Service: http when it exposes it, else
+https. Empty when the Service is disabled or exposes neither.
+*/}}
+{{- define "varnish-common.serviceScheme" -}}
+{{- if .Values.server.service.enabled }}
+{{- if include "varnish-common.serviceHttpEnabled" . }}http{{ else if include "varnish-common.serviceHttpsEnabled" . }}https{{ end }}
+{{- end }}
+{{- end }}
+
+{{/*
+Port of the Service for varnish-common.serviceScheme. A headless Service has
+the port of the listener, as in service.yaml.
+*/}}
+{{- define "varnish-common.servicePort" -}}
+{{- $service := .Values.server.service }}
+{{- $headless := and (eq ($service.type | default "ClusterIP" | toString) "ClusterIP") (eq (toString $service.clusterIP) "None") }}
+{{- $scheme := include "varnish-common.serviceScheme" . }}
+{{- if eq $scheme "http" }}{{ ternary .Values.server.http.port $service.http.port $headless }}
+{{- else if eq $scheme "https" }}{{ ternary .Values.server.tls.port $service.https.port $headless }}
+{{- end }}
+{{- end }}
+
+{{/*
 MSE is enabled by default ("-") unless MSE4 is enabled.
 */}}
 {{- define "varnish-common.mseEnabled" -}}

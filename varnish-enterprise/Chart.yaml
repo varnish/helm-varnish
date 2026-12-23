@@ -3,6 +3,10 @@ apiVersion: v2
 name: varnish-enterprise
 description: Varnish Enterprise Helm chart
 type: application
+home: https://www.varnish-software.com
+icon: https://docs.varnish-software.com/images/varnish-core-symbol-color.svg
+sources:
+  - https://github.com/varnish/helm-varnish
 kubeVersion: ">=1.23.0-0"
 version: 1.12.0
 appVersion: 6.0.18r10
