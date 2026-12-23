@@ -233,35 +233,41 @@ Sets extra envs from either an array, an object, or a string.
 {{- end }}
 
 {{/*
-Declares the YAML field.
+Declares the YAML field: <section>.<fieldKey> merged with global.<fieldKey> and
+the chart's extraFieldValues, the first one winning. The values are copied
+before the merge, so .Values is left untouched.
+Fails when <section>.<fieldKey> or global.<fieldKey> changes a key of "protected".
+An empty or null value there is not a change: the merge ignores it and the
+chart's value is used.
 */}}
 {{- define "varnish-common.toYamlField" }}
 {{- $section := default "server" .section }}
 {{- $fieldName := .fieldName }}
 {{- $fieldKey := default $fieldName .fieldKey }}
-{{- $fieldValue := .Values }}
+{{- $sectionValue := .Values }}
 {{- range $s := (splitList "." $section) }}
-{{- $fieldValue = (get $fieldValue $s) }}
+{{- $sectionValue = (get $sectionValue $s) }}
 {{- end }}
-{{- $fieldValue = (get $fieldValue $fieldKey) }}
-{{- if (empty $fieldValue) }}
-{{- $fieldValue = (dict) }}
-{{- else if eq (kindOf $fieldValue) "string" }}
-{{- $fieldValue = (fromYaml (tpl $fieldValue .)) }}
+{{- $sources := list
+  (dict "path" (printf "%s.%s" $section $fieldKey) "value" (get $sectionValue $fieldKey))
+  (dict "path" (printf "global.%s" $fieldKey) "value" (get .Values.global $fieldKey))
+  (dict "value" .extraFieldValues) }}
+{{- $fieldValue := dict }}
+{{- range $source := $sources }}
+{{- $value := $source.value }}
+{{- if eq (kindOf $value) "string" }}
+{{- $value = (fromYaml (tpl $value $)) }}
 {{- end }}
-{{- $globalFieldValue := (get .Values.global $fieldKey) }}
-{{- if eq (kindOf $globalFieldValue) "string" }}
-{{- $globalFieldValue = (fromYaml (tpl $globalFieldValue .)) }}
+{{- if not (empty $value) }}
+{{- if $source.path }}
+{{- range $k, $v := (default dict $.protected) }}
+{{- if and (not (empty (get $value $k))) (ne (toString (get $value $k)) (toString $v)) }}
+{{- fail (printf "'%s' cannot set '%s', it is managed by the chart" $source.path $k) }}
 {{- end }}
-{{- if not (empty $globalFieldValue) }}
-{{- $fieldValue = (merge $fieldValue $globalFieldValue) }}
 {{- end }}
-{{- $extraFieldValues := .extraFieldValues }}
-{{- if eq (kindOf $extraFieldValues) "string" }}
-{{- $extraFieldValues = (fromYaml (tpl $extraFieldValues .)) }}
 {{- end }}
-{{- if not (empty $extraFieldValues) }}
-{{- $fieldValue = (merge $fieldValue $extraFieldValues) }}
+{{- $fieldValue = (merge $fieldValue (deepCopy $value)) }}
+{{- end }}
 {{- end }}
 {{- if not (empty $fieldValue) }}
 {{- (dict $fieldName $fieldValue) | toYaml }}

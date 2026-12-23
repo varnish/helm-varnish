@@ -186,3 +186,23 @@ load _helpers
 
     [ "${actual}" == '[{"name":"https","port":8443,"targetPort":8443}]' ]
 }
+
+@test "Service/annotations: server and global Pod annotations do not leak into the Service" {
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set 'global.podAnnotations.scrape=yes' \
+        --set 'server.podAnnotations.owner=me' \
+        --set 'server.annotations.note=a' \
+        --set 'server.service.annotations.svc=one' \
+        --namespace default \
+        --show-only templates/service.yaml \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local actual=$(echo "$object" |
+        yq -r -o=json -I=0 'select(document_index == 0) | .metadata.annotations' |
+        tee -a /dev/stderr)
+
+    [ "${actual}" == '{"svc":"one"}' ]
+}

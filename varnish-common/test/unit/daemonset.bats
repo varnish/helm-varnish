@@ -42,6 +42,18 @@ chart=$(chart_name)
     [[ "${actual}" == *"'server.strategy' cannot be enabled"* ]]
 }
 
+@test "DaemonSet/autoscaling: cannot be enabled" {
+    cd "$(chart_dir)"
+
+    run --separate-stderr helm template \
+        --set 'server.kind=DaemonSet' \
+        --set 'server.autoscaling.enabled=true' \
+        --namespace default \
+        .
+    [ "$status" -ne 0 ]
+    [[ "$stderr" == *"'server.autoscaling.enabled' cannot be enabled when 'server.kind' is 'DaemonSet'"* ]]
+}
+
 @test "DaemonSet/updateStrategy: can be disabled" {
     cd "$(chart_dir)"
 

@@ -313,6 +313,211 @@ release-namespace: {{ .Release.Namespace }}
     [ "${actual}" == '{"app.kubernetes.io/instance":"release-name","app.kubernetes.io/name":"'"${chart}"'","release-name":"release-name","release-namespace":"default"}' ]
 }
 
+@test "${kind}: labels, annotations, securityContext and resources leave the values untouched" {
+    cd "$(chart_dir)"
+
+    # The helpers are included twice from an extraManifests template, which
+    # then prints what is left in .Values.server.
+    local values="${BATS_TEST_TMPDIR}/values.yaml"
+    cat <<'EOF' > "$values"
+global:
+  labels: {team: web}
+  podAnnotations: {scrape: "true"}
+server:
+  labels: {hello: varnish}
+  annotations: {note: a}
+  podLabels: {tier: edge}
+  podAnnotations: {owner: me}
+  securityContext: {readOnlyRootFilesystem: true}
+  resources: {limits: {cpu: "1"}}
+extraManifests:
+  - name: values
+    data: |
+      first: {{ list (include "varnish-common.serverLabels" .) (include "varnish-common.serverAnnotations" .) (include "varnish-common.podLabels" .) (include "varnish-common.podAnnotations" .) (include "varnish-common.securityContext" (merge (dict "section" "server") .)) (include "varnish-common.resources" (merge (dict "section" "server") .)) | toJson | sha256sum }}
+      second: {{ list (include "varnish-common.serverLabels" .) (include "varnish-common.serverAnnotations" .) (include "varnish-common.podLabels" .) (include "varnish-common.podAnnotations" .) (include "varnish-common.securityContext" (merge (dict "section" "server") .)) (include "varnish-common.resources" (merge (dict "section" "server") .)) | toJson | sha256sum }}
+      server: {{ pick .Values.server "labels" "annotations" "podLabels" "podAnnotations" "securityContext" "resources" | toJson }}
+EOF
+
+    local object=$((helm template \
+        -f "$values" \
+        --set "server.kind=${kind}" \
+        --namespace default \
+        --show-only templates/extra.yaml \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local first=$(echo "$object" | yq -r '.first')
+    local second=$(echo "$object" | yq -r '.second')
+    [ -n "${first}" ]
+    [ "${first}" == "${second}" ]
+
+    local actual=$(echo "$object" |
+        yq -r -o=json -I=0 '.server' |
+            tee -a /dev/stderr)
+    [ "${actual}" == '{"annotations":{"note":"a"},"labels":{"hello":"varnish"},"podAnnotations":{"owner":"me"},"podLabels":{"tier":"edge"},"resources":{"limits":{"cpu":"1"}},"securityContext":{"readOnlyRootFilesystem":true}}' ]
+}
+
+@test "${kind}: podLabels cannot change a selector label" {
+    cd "$(chart_dir)"
+
+    run helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.podLabels.app\.kubernetes\.io/name=other' \
+        --namespace default \
+        --show-only ${template} \
+        .
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"'server.podLabels' cannot set 'app.kubernetes.io/name', it is managed by the chart"* ]]
+
+    run helm template \
+        --set "server.kind=${kind}" \
+        --set 'global.podLabels.app\.kubernetes\.io/instance=other' \
+        --namespace default \
+        --show-only ${template} \
+        .
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"'global.podLabels' cannot set 'app.kubernetes.io/instance', it is managed by the chart"* ]]
+
+    run helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.podLabels=app.kubernetes.io/instance: {{ .Release.Namespace }}' \
+        --namespace default \
+        --show-only ${template} \
+        .
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"'server.podLabels' cannot set 'app.kubernetes.io/instance', it is managed by the chart"* ]]
+}
+
+@test "${kind}: podLabels can leave a selector label empty or null" {
+    cd "$(chart_dir)"
+
+    # An empty value never reached the Pod: it counts as unset and the chart's
+    # value is used.
+    for args in \
+        '--set=server.podLabels.app\.kubernetes\.io/name=' \
+        '--set=global.podLabels.app\.kubernetes\.io/instance=' \
+        '--set-json=server.podLabels={"app.kubernetes.io/name":null,"tier":"edge"}' \
+        '--set-json=global.podLabels={"app.kubernetes.io/instance":null,"tier":"edge"}' \
+        '--set=server.podLabels=app.kubernetes.io/name: ""' \
+        '--set=global.podLabels=app.kubernetes.io/instance: null'; do
+        local object=$((helm template \
+            --set "server.kind=${kind}" \
+            "${args}" \
+            --namespace default \
+            --show-only ${template} \
+            . || render_failed) |
+            tee -a /dev/stderr)
+
+        local actual=$(echo "$object" |
+            yq -r -o=json -I=0 '.spec.template.metadata.labels | del(.tier)' |
+                tee -a /dev/stderr)
+        [ "${actual}" == '{"app.kubernetes.io/instance":"release-name","app.kubernetes.io/name":"'"${chart}"'"}' ]
+
+        local actual=$(echo "$object" |
+            yq -r -o=json -I=0 '.spec.selector.matchLabels | sort_keys(.)' |
+                tee -a /dev/stderr)
+        [ "${actual}" == '{"app.kubernetes.io/instance":"release-name","app.kubernetes.io/name":"'"${chart}"'"}' ]
+    done
+}
+
+@test "${kind}: labels can change a selector label on the workload only" {
+    cd "$(chart_dir)"
+
+    # What chart 1.11.0 rendered: the workload's own labels take the value,
+    # the selector and the Pod labels keep the chart's.
+    local app_version=$(yq -r '.appVersion' < Chart.yaml)
+    local chart_version=$(yq -r '.version' < Chart.yaml)
+    local selector='{"app.kubernetes.io/instance":"release-name","app.kubernetes.io/name":"'"${chart}"'"}'
+
+    for t in \
+        'server.labels.app\.kubernetes\.io/name:other:release-name' \
+        'global.labels.app\.kubernetes\.io/name:other:release-name' \
+        'server.labels.app\.kubernetes\.io/instance:'"${chart}"':other' \
+        'global.labels.app\.kubernetes\.io/instance:'"${chart}"':other'; do
+        local key=${t%%:*}
+        local expected=${t#*:}
+        local name=${expected%%:*}
+        local instance=${expected##*:}
+
+        local object=$((helm template \
+            --set "server.kind=${kind}" \
+            --set "${key}=other" \
+            --namespace default \
+            --show-only ${template} \
+            . || render_failed) |
+            tee -a /dev/stderr)
+
+        local actual=$(echo "$object" |
+            yq -r -o=json -I=0 '.metadata.labels | sort_keys(.)' |
+                tee -a /dev/stderr)
+        [ "${actual}" == '{"app.kubernetes.io/instance":"'"${instance}"'","app.kubernetes.io/managed-by":"Helm","app.kubernetes.io/name":"'"${name}"'","app.kubernetes.io/version":"'"${app_version}"'","helm.sh/chart":"'"${chart}-${chart_version}"'"}' ]
+
+        local actual=$(echo "$object" |
+            yq -r -o=json -I=0 '.spec.selector.matchLabels | sort_keys(.)' |
+                tee -a /dev/stderr)
+        [ "${actual}" == "${selector}" ]
+
+        local actual=$(echo "$object" |
+            yq -r -o=json -I=0 '.spec.template.metadata.labels | sort_keys(.)' |
+                tee -a /dev/stderr)
+        [ "${actual}" == "${selector}" ]
+    done
+}
+
+@test "${kind}: podLabels can repeat a selector label with the same value" {
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'nameOverride=web' \
+        --set 'server.podLabels.app\.kubernetes\.io/name=web' \
+        --set 'global.podLabels.app\.kubernetes\.io/instance=release-name' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local actual=$(echo "$object" |
+        yq -r -o=json -I=0 '.spec.template.metadata.labels' |
+            tee -a /dev/stderr)
+    [ "${actual}" == '{"app.kubernetes.io/instance":"release-name","app.kubernetes.io/name":"web"}' ]
+
+    local actual=$(echo "$object" |
+        yq -r '.spec.selector.matchLabels."app.kubernetes.io/name"' |
+            tee -a /dev/stderr)
+    [ "${actual}" == "web" ]
+
+    local actual=$(echo "$object" |
+        yq -r '.metadata.labels."app.kubernetes.io/instance"' |
+            tee -a /dev/stderr)
+    [ "${actual}" == "release-name" ]
+}
+
+@test "${kind}: labels and podLabels stay apart" {
+    cd "$(chart_dir)"
+
+    local object=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.labels.workload=a' \
+        --set 'global.labels.team=web' \
+        --set 'server.podLabels.tier=edge' \
+        --set 'global.podLabels.zone=b' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) |
+        tee -a /dev/stderr)
+
+    local actual=$(echo "$object" |
+        yq -r -o=json -I=0 '.spec.template.metadata.labels' |
+            tee -a /dev/stderr)
+    [ "${actual}" == '{"app.kubernetes.io/instance":"release-name","app.kubernetes.io/name":"'"${chart}"'","tier":"edge","zone":"b"}' ]
+
+    local actual=$(echo "$object" |
+        yq -r '.metadata.labels | [has("tier"), has("zone"), has("workload"), has("team")] | join(",")' |
+            tee -a /dev/stderr)
+    [ "${actual}" == "false,false,true,true" ]
+}
+
 @test "${kind}: inherits default selector labels" {
     cd "$(chart_dir)"
 
@@ -7428,6 +7633,35 @@ EOF
         tee -a /dev/stderr)
 
     [ -z "${actual}" ]
+}
+
+@test "${kind}/licenseSecret: no checksum annotation without a cluster" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set 'server.licenseSecret=test-value' \
+        --set "server.kind=${kind}" \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r '.spec.template.metadata.annotations // {} | keys | map(select(test("-license$"))) | length' |
+        tee -a /dev/stderr)
+    [ "${actual}" == "0" ]
+}
+
+@test "${kind}/licenseSecret: render succeeds when the Secret does not exist" {
+    skip_unless_enterprise
+    cd "$(chart_dir)"
+
+    run -0 --separate-stderr helm template \
+        --set 'server.licenseSecret=does-not-exist' \
+        --set "server.kind=${kind}" \
+        --namespace default \
+        --show-only ${template} \
+        .
+    local actual=$(echo "$output" | yq -r '.kind' | tee -a /dev/stderr)
+    [ "${actual}" == "${kind}" ]
 }
 
 @test "${kind}/extraEnvs: can be configured for varnishncsa" {
