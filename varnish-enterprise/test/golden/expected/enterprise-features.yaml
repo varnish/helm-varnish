@@ -11,6 +11,21 @@ metadata:
     app.kubernetes.io/version: "APP_VERSION"
     app.kubernetes.io/managed-by: Helm
 ---
+# Source: varnish-enterprise/templates/secret.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: golden-varnish-enterprise-agent-credentials
+  labels:
+    helm.sh/chart: varnish-enterprise-CHART_VERSION
+    app.kubernetes.io/name: varnish-enterprise
+    app.kubernetes.io/instance: golden
+    app.kubernetes.io/version: "APP_VERSION"
+    app.kubernetes.io/managed-by: Helm
+type: Opaque
+data:
+  private-token: "Z29sZGVuLXByaXZhdGUtdG9rZW4="
+---
 # Source: varnish-enterprise/templates/configmap-mse.yaml
 apiVersion: v1
 kind: ConfigMap
@@ -143,6 +158,7 @@ spec:
         app.kubernetes.io/instance: golden
         app.kubernetes.io/name: varnish-enterprise
       annotations:
+        checksum/golden-agent: 48fa50bc18826f120b422295cfc2130952f566b3a88acc7a3f57c006a4123ffc
         checksum/golden-mse: 1c67517c566038ad2dcfd2b6ae9fc4a700017ef18d099fe0a3bbb97613dbb20f
         checksum/golden-tls: 50f7b62aaa3af5ec74b343ed5e0f9156f95fbdaded43ddb690f4f7711f1172bb
     spec:
@@ -291,7 +307,7 @@ spec:
           securityContext:
             runAsNonRoot: true
             runAsUser: 999
-          image: "quay.io/varnish-software/varnish-controller-agent:7.5.1-6.0.16r13"
+          image: "quay.io/varnish-software/varnish-controller-agent:7.5.1-6.0.18r4"
           imagePullPolicy: IfNotPresent
           env:
             - name: VARNISH_CONTROLLER_VARNISH_HOST
@@ -327,6 +343,11 @@ spec:
               value: "$(VARNISH_CONTROLLER_NATS_USER):$(VARNISH_CONTROLLER_NATS_PASS)@$(VARNISH_CONTROLLER_NATS_HOST)"
             - name: VARNISH_CONTROLLER_BASE_URL
               value: "http://$(VARNISH_CONTROLLER_VARNISH_HOST):6081"
+            - name: VARNISH_CONTROLLER_PRIVATE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: "golden-varnish-enterprise-agent-credentials"
+                  key: private-token
           command: ["/usr/bin/varnish-controller-agent"]
           volumeMounts:
             - name: golden-varnish-vsm
@@ -345,8 +366,9 @@ spec:
             - /bin/sh
             - -c
             - |
-              vcli login || exit 1
-              sleep inf
+              trap 'exit 0' TERM INT
+              sleep inf &
+              wait $!
           env:
             - name: VARNISH_CONTROLLER_CLI_ENDPOINT
               value: "http://varnish-controller-apigw.default.svc.cluster.local:8080"
@@ -371,17 +393,42 @@ spec:
                   - /bin/sh
                   - -c
                   - |
-                    vcli login
-                    while true; do
-                      echo >&2 "Waiting for Varnish Controller Agent to shutdown..."
-                      if vcli agent list -f "name=${VARNISH_CONTROLLER_AGENT_NAME},state=3" 2>/dev/null; then
-                        agentId=$(vcli agent list --csv -f "name=${VARNISH_CONTROLLER_AGENT_NAME},state=3" | tail -n1 | cut -d, -f1)
-                        echo "Removing ${VARNISH_CONTROLLER_AGENT_NAME} from Varnish Controller"
-                        vcli agent delete -y "${agentId}"
-                        break
-                      fi
-                      sleep 1
-                    done
+                    remove_agent() {
+                      deadline=40
+                      start=$(date +%s)
+                      logged_in=false
+                      while true; do
+                        if [ $(( $(date +%s) - start )) -ge "${deadline}" ]; then
+                          echo >&2 "Giving up after ${deadline} seconds: ${VARNISH_CONTROLLER_AGENT_NAME} was not removed from Varnish Controller"
+                          exit 0
+                        fi
+                        if [ "${logged_in}" != true ]; then
+                          if login_output=$(vcli login 2>&1); then
+                            logged_in=true
+                          else
+                            # vcli prints its usage after the error: keep the error.
+                            echo >&2 "Waiting for Varnish Controller API (login failed: $(printf '%s\n' "${login_output}" | head -n 1))..."
+                            sleep 1
+                            continue
+                          fi
+                        fi
+                        echo >&2 "Waiting for Varnish Controller Agent to shutdown..."
+                        if vcli agent list -f "name=${VARNISH_CONTROLLER_AGENT_NAME},state=3" 2>/dev/null; then
+                          agentId=$(vcli agent list --csv -f "name=${VARNISH_CONTROLLER_AGENT_NAME},state=3" | tail -n1 | cut -d, -f1)
+                          echo "Removing ${VARNISH_CONTROLLER_AGENT_NAME} from Varnish Controller"
+                          vcli agent delete -y "${agentId}"
+                          break
+                        fi
+                        sleep 1
+                      done
+                    }
+                    # A preStop hook's output is not kept by Kubernetes: send it to the
+                    # container's own output when that is possible.
+                    if ( : >/proc/1/fd/2 ) 2>/dev/null; then
+                      remove_agent >/proc/1/fd/1 2>/proc/1/fd/2
+                    else
+                      remove_agent
+                    fi
       initContainers:
         - name: varnish-enterprise-secret
           securityContext:

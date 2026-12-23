@@ -1509,7 +1509,7 @@ server:
       # Sets the tag for the Varnish Controller image for use with varnishncsa. The Varnish
       # Controller image used here must be the same version as the Varnish Controller.
       # Since this is a different image from Varnish Enterprise, using "-" is unsupported.
-      tag: "7.5.1-6.0.16r13"
+      tag: "7.5.1-6.0.18r4"
 
     # An object that conforms to the Kubernetes [securityContext](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#containers) definition
     # of a Container.
@@ -1524,8 +1524,22 @@ server:
     logLevel: "debug"
 
     # Sets a [Varnish Controller private token][varnish-controller-private-token].
+    # The chart stores the value in the `<fullname>-agent-credentials` Secret it creates,
+    # and the Pods are restarted when the value changes. Cannot be set together with
+    # `server.agent.privateTokenFrom`, which is preferred: a value set here is also kept
+    # in the values of the Helm release, and the `checksum/<release>-agent` annotation of
+    # the Pods is an unsalted SHA-256 of the plain agent credentials, which lets anyone
+    # allowed to read Pods verify a guess. Only set a long random value here.
     # Availability: v1.5.0
     privateToken: ""
+
+    # Reads the Varnish Controller private token from an existing Kubernetes secret.
+    # Both `name` and `key` are required. Cannot be set together with
+    # `server.agent.privateToken`. The Pods are not restarted when that secret changes.
+    # Availability: v1.12.0
+    privateTokenFrom:
+      name: ""
+      key: ""
 
     # Sets the extra environment variables for Varnish Controller Agent.
     # Can be set as either an object, a list, or a templated string.
@@ -1594,7 +1608,10 @@ server:
     #       mountPath: /etc/varnish/extra
     extraVolumeMounts: []
 
-    # When `server.replicas` is set to 1, use Helm Chart release name as Varnish Enterprise server name.
+    # Uses the Helm release name as the Varnish Controller Agent name instead of the Pod name.
+    # Only applies when the release can only have one Pod: `server.replicas` is 1,
+    # `server.autoscaling.enabled` is false and `server.kind` is not `DaemonSet`. Otherwise the
+    # Pod name is used so that each agent registers under its own name.
     # Availability: v1.4.0
     # Type: boolean
     useReleaseName: false
@@ -1652,6 +1669,13 @@ server:
     autoRemove:
       # Enable automatic de-registering of Varnish Controller Agent during Pod rollout. The value can be
       # one of `none` (disabled), or `vcli` (use VCLI to perform de-registration).
+      #
+      # The VCLI sidecar starts without contacting Varnish Controller, so the Pod becomes ready
+      # even when the Controller API is unreachable. It logs in when the Pod stops: a wrong
+      # endpoint or credential only shows then, in the logs of the VCLI container (not with
+      # `server.shareProcessNamespace`, where the output of the removal is lost). The removal
+      # is given `server.terminationGracePeriodSeconds` minus 5 seconds (25 seconds when no
+      # grace period is set), after which the Pod stops without being removed.
       # Availability: v1.6.0
       method: none
 
@@ -1679,10 +1703,17 @@ server:
         # Configures the username to connect to Varnish Controller API.
         username: admin
 
-        # Configures NATS password as a string.
+        # Configures the password of `username` for the Varnish Controller API, as a string.
+        # The chart stores the value in the `<fullname>-agent-credentials` Secret it creates,
+        # under the `vcli-password` key, and the Pods are restarted when the value changes.
+        # `passwordFrom` is preferred: a value set here is also kept in the values of the
+        # Helm release, and the `checksum/<release>-agent` annotation of the Pods is an
+        # unsalted SHA-256 of the plain agent credentials, which lets anyone allowed to
+        # read Pods verify a guess. Only set a long random value here.
         password: ""
 
-        # Configures NATS password from a Kubernetes secret. By default, it uses an
+        # Configures the password of `username` for the Varnish Controller API from a
+        # Kubernetes secret. Used when `password` is empty. By default, it uses an
         # auto-generated password from a "varnish-controller-credentials" secret.
         passwordFrom:
           name: varnish-controller-credentials
