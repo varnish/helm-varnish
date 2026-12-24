@@ -1144,6 +1144,22 @@ server:
   # of a Container.
   # See also [server.startupProbe.httpGet](https://docs.varnish-software.com/varnish-helm/varnish-enterprise/configurations/#serverstartupprobehttpget).
   # Availability: v1.2.0
+  #
+  # Without a handler, the probe is a TCP check on `server.http.port`: it tells
+  # that varnishd accepts connections, not that it serves requests. With all the
+  # worker threads busy, connections wait in the listen queue (`listen_depth`)
+  # and the check passes until that queue is full. To take a Pod out of the
+  # Service as soon as it stops answering, use `httpGet` against a route that
+  # the VCL answers without a backend:
+  #   readinessProbe:
+  #     httpGet:
+  #       path: /healthz
+  # with, in the VCL:
+  #   sub vcl_recv {
+  #       if (req.url == "/healthz") {
+  #           return (synth(200, "OK"));
+  #       }
+  #   }
   # Example:
   #   readinessProbe:
   #     httpGet:
@@ -1170,6 +1186,22 @@ server:
   # An object that conforms to the Kubernetes [livenessProbe](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#containers) definition
   # of a Container.
   # See also [server.startupProbe.httpGet](https://docs.varnish-software.com/varnish-helm/varnish-enterprise/configurations/#serverstartupprobehttpget).
+  #
+  # Without a handler, the probe is a TCP check on `server.http.port`. It fails
+  # when the cache process does not run, and when the listen queue is full. It
+  # does not use the varnishd CLI: the container is left alone as long as
+  # traffic flows.
+  #
+  # An overloaded Varnish fails this probe and `server.readinessProbe` at the
+  # same time. `failureThreshold` is therefore higher here: with the defaults,
+  # the Pod is taken out of the Service after about 30 seconds and the
+  # container is restarted after about 60, which leaves Varnish time to recover
+  # once it gets no new connections. When changing either probe, keep
+  # `periodSeconds` times `failureThreshold` higher here than in
+  # `server.readinessProbe`.
+  #
+  # An `httpGet` check against a route that needs a backend is not advised here:
+  # a backend outage would restart the Pods.
   # Example:
   #   livenessProbe:
   #     httpGet:
@@ -1191,7 +1223,7 @@ server:
     successThreshold: 1
 
     # Sets the consecutive failures until a probe is considered a failure.
-    failureThreshold: 3
+    failureThreshold: 6
 
   # An object that conforms to the Kubernetes [resources](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#containers)
   # definition of a Container. This configuration can be used to limit resources consumed

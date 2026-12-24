@@ -1048,6 +1048,38 @@ EOF
     [[ "${actual}" != *'http='* ]]
 }
 
+@test "${kind}/livenessProbe: default is tcpSocket on the HTTP port" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+            .livenessProbe | pick(["exec","grpc","httpGet","tcpSocket"])' | tee -a /dev/stderr)
+
+    [ "${actual}" == "{\"tcpSocket\":{\"port\":$(yq -r '.server.http.port' < values.yaml)}}" ]
+}
+
+# An overloaded Varnish fails both probes at once: the Pod must be taken out of
+# the Service well before the container is restarted.
+@test "${kind}/livenessProbe: default waits longer than readinessProbe" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '
+            .spec.template.spec.containers[]? | select(.name == "'"${chart}"'") |
+            [.readinessProbe, .livenessProbe] | map(.periodSeconds * .failureThreshold)' | tee -a /dev/stderr)
+
+    [ "${actual}" == '[30,60]' ]
+}
+
 @test "${kind}/tls-only: probes target server.tls.port" {
     cd "$(chart_dir)"
 
