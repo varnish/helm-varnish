@@ -215,6 +215,12 @@ Extra containers that need the varnishd CLI mount the `<release>-config-shared` 
 
 Both charts now declare `kubeVersion: ">=1.23.0-0"`, and the fallbacks to `autoscaling/v1`, `autoscaling/v2beta*`, `networking.k8s.io/v1beta1` and `extensions/v1beta1` are gone. On an older cluster, `helm install` and `helm upgrade` fail before anything is applied, with `chart requires kubeVersion: >=1.23.0-0 which is incompatible with Kubernetes v1.22.x`. Stay on 1.11 until the cluster is upgraded. `helm template` without `--kube-version` assumes a recent version and is not affected.
 
+#### To 1.12.0: the liveness probe waits longer than the readiness probe
+
+`server.livenessProbe.failureThreshold` defaults to 6, not 3: the container is restarted after about 60 seconds of failed checks, not 30. An overloaded Varnish fails the readiness and the liveness probes at the same time, and with equal thresholds it was restarted at the moment it was taken out of the Service. It now gets about 30 seconds without new connections to recover first.
+
+`helm upgrade --reuse-values` carries over the defaults of the chart the release was installed with, so it keeps `failureThreshold: 3`: add `--set server.livenessProbe.failureThreshold=6`.
+
 #### To 1.9.0: user and group changed from 999 to 1000
 
 The chart version jumps from 0.1.x to 1.9.0, as `varnish-cache` and `varnish-enterprise` are now released together, with the same version.
@@ -1024,7 +1030,29 @@ server:
 
 - Type: object
 
-An object that confirms to the Kubernetes [readienssProbe][k8s-pod-v1-containers] definition of a Container.
+An object that conforms to the Kubernetes [readinessProbe][k8s-pod-v1-containers] definition of a Container.
+
+Without a handler, the probe is a TCP check on `server.http.port`: it tells that varnishd accepts connections, not that it serves requests. With all the worker threads busy, connections wait in the listen queue (`listen_depth`) and the check passes until that queue is full. To take a Pod out of the Service as soon as it stops answering, use `httpGet` against a route that the VCL answers without a backend:
+
+```yaml
+server:
+  readinessProbe:
+    httpGet:
+      path: /healthz
+  vclConfig: |
+    vcl 4.1;
+
+    backend default {
+      .host = "www.example.com";
+      .port = "80";
+    }
+
+    sub vcl_recv {
+      if (req.url == "/healthz") {
+        return (synth(200, "OK"));
+      }
+    }
+```
 
 **server.readinessProbe.httpGet**
 
@@ -1071,7 +1099,13 @@ Sets the number of times when a consecutive failure response is considered a fai
 
 - Type: object
 
-An object that confirms to the Kubernetes [readienssProbe][k8s-pod-v1-containers] definition of a Container.
+An object that conforms to the Kubernetes [livenessProbe][k8s-pod-v1-containers] definition of a Container.
+
+Without a handler, the probe is a TCP check on `server.http.port`. It fails when the cache process does not run, and when the listen queue is full. It does not use the varnishd CLI: the container is left alone as long as traffic flows.
+
+An overloaded Varnish fails this probe and `server.readinessProbe` at the same time. `failureThreshold` is therefore higher here: with the defaults, the Pod is taken out of the Service after about 30 seconds and the container is restarted after about 60, which leaves Varnish time to recover once it gets no new connections. When changing either probe, keep `periodSeconds` times `failureThreshold` higher here than in `server.readinessProbe`.
+
+An `httpGet` check against a route that needs a backend is not advised here: a backend outage would restart the Pods.
 
 **server.livenessProbe.httpGet**
 
@@ -1112,9 +1146,9 @@ Sets the number of times when a consecutive successful response is considered a 
 **server.livenessProbe.failureThreshold**
 
 - Type: number
-- Default: `3`
+- Default: `6`
 
-Sets the number of times when a consecutive failure response is considered a failure and the Varnish Cache Pod is considered unhealthy (i.e., down).
+Sets the number of times when a consecutive failure response is considered a failure and the Varnish Cache Pod is considered unhealthy (i.e., down). The default is higher than `server.readinessProbe.failureThreshold`, see `server.livenessProbe`.
 
 **server.resources**
 
