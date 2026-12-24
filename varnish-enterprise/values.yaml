@@ -1520,8 +1520,9 @@ server:
     securityContext: {}
 
     # Sets the log level for the Varnish Controller Agent. The value can be one of
-    # `debug`, `info`, `warning`, `error`, or `quiet`.
-    logLevel: "debug"
+    # `debug`, `info`, `warning`, `error`, or `quiet`. When empty, the chart does not
+    # set `VARNISH_CONTROLLER_LOG` and the agent uses its own default level.
+    logLevel: ""
 
     # Sets a [Varnish Controller private token][varnish-controller-private-token].
     # The chart stores the value in the `<fullname>-agent-credentials` Secret it creates,
