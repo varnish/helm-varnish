@@ -4177,6 +4177,36 @@ requests:
     [[ "${actual}" == *"'server.topologySpreadConstraints' entries must be objects, got: <nil>"* ]]
 }
 
+# One Pod per node is a requirement, not a preference: the Pods of a node can
+# share a volume (a hostPath for example), and would then use the same storage
+# files.
+@test "${kind}/affinity: default requires one Pod per node" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r -o=json -I=0 '.spec.template.spec.affinity' | tee -a /dev/stderr)
+
+    [ "${actual}" == '{"podAntiAffinity":{"requiredDuringSchedulingIgnoredDuringExecution":[{"labelSelector":{"matchLabels":{"app.kubernetes.io/name":"'"${chart}"'","app.kubernetes.io/instance":"release-name"}},"topologyKey":"kubernetes.io/hostname"}]}}' ]
+}
+
+@test "${kind}/affinity: empty string disables it" {
+    cd "$(chart_dir)"
+
+    local actual=$((helm template \
+        --set "server.kind=${kind}" \
+        --set 'server.affinity=' \
+        --namespace default \
+        --show-only ${template} \
+        . || render_failed) | tee -a /dev/stderr |
+        yq -r '.spec.template.spec | has("affinity")' | tee -a /dev/stderr)
+
+    [ "${actual}" == "false" ]
+}
+
 @test "${kind}/affinity: can be configured" {
     cd "$(chart_dir)"
 
