@@ -4145,7 +4145,10 @@ requests:
     [[ "${actual}" == *"'server.topologySpreadConstraints' entries must be objects, got: <nil>"* ]]
 }
 
-@test "${kind}/affinity: default is a preferred anti-affinity" {
+# One Pod per node is a requirement, not a preference: the Pods of a node can
+# share a volume (a hostPath for example), and would then use the same storage
+# files.
+@test "${kind}/affinity: default requires one Pod per node" {
     cd "$(chart_dir)"
 
     local actual=$((helm template \
@@ -4155,7 +4158,7 @@ requests:
         . || render_failed) | tee -a /dev/stderr |
         yq -r -o=json -I=0 '.spec.template.spec.affinity' | tee -a /dev/stderr)
 
-    [ "${actual}" == '{"podAntiAffinity":{"preferredDuringSchedulingIgnoredDuringExecution":[{"weight":100,"podAffinityTerm":{"labelSelector":{"matchLabels":{"app.kubernetes.io/name":"'"${chart}"'","app.kubernetes.io/instance":"release-name"}},"topologyKey":"kubernetes.io/hostname"}}]}}' ]
+    [ "${actual}" == '{"podAntiAffinity":{"requiredDuringSchedulingIgnoredDuringExecution":[{"labelSelector":{"matchLabels":{"app.kubernetes.io/name":"'"${chart}"'","app.kubernetes.io/instance":"release-name"}},"topologyKey":"kubernetes.io/hostname"}]}}' ]
 }
 
 @test "${kind}/affinity: empty string disables it" {
@@ -4187,7 +4190,7 @@ requests:
     [ "${actual}" == '{"podAntiAffinity":{"requiredDuringSchedulingIgnoredDuringExecution":[{"labelSelector":{"matchLabels":{"foo":"bar"}},"topologyKey":"kubernetes.io/hostname"}]}}' ]
 }
 
-@test "${kind}/affinity: a user-provided required block is rendered as given" {
+@test "${kind}/affinity: can be configured as templated string" {
     cd "$(chart_dir)"
 
     local affinity='

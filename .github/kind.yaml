@@ -1,8 +1,6 @@
-# A rolling update starts the new Pod before it stops the old one, and the Pods
-# of a release made with a chart before 1.12.0 and default values require a
-# node of their own, whatever the affinity of the Pod that replaces them: the
-# end-to-end tests that upgrade from such a chart and wait for the rollout need
-# two nodes where Pods can be scheduled.
+# With default values, two Pods of a release never share a node, and a rolling
+# update starts the new Pod before it stops the old one: the end-to-end tests
+# that wait for a rollout need two nodes where Pods can be scheduled.
 kind: Cluster
 apiVersion: kind.x-k8s.io/v1alpha4
 nodes:

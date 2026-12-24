@@ -286,14 +286,12 @@ spec:
           name: golden-varnish-cache-vcl-bundle-include-helpers-vcl
       affinity:
         podAntiAffinity:
-          preferredDuringSchedulingIgnoredDuringExecution:
-            - weight: 100
-              podAffinityTerm:
-                labelSelector:
-                  matchLabels:
-                    app.kubernetes.io/name: varnish-cache
-                    app.kubernetes.io/instance: golden
-                topologyKey: kubernetes.io/hostname
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app.kubernetes.io/name: varnish-cache
+                  app.kubernetes.io/instance: golden
+              topologyKey: kubernetes.io/hostname
 ---
 # Source: varnish-cache/templates/tests/test-connection.yaml
 apiVersion: v1

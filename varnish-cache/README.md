@@ -1140,6 +1140,26 @@ An object that conforms to the Kubernetes [tolerations][k8s-pod-v1-pods] definit
 - Default (template string):
     ```string
     podAntiAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        - labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ include "varnish-common.name" . }}
+              app.kubernetes.io/instance: {{ .Release.Name }}
+          topologyKey: kubernetes.io/hostname
+    ```
+
+This configuration is used to fine-grain control the scheduling of the Pod. By default, this is set to ensure all Varnish Cache Pods are always run in a different node. To disable this behavior, set to empty string (""). The value can be set as either an object or a template string.
+
+One Pod per node is required, and not only preferred, because the Pods of a node can end up with the same storage. A volume that they share (a hostPath, or one PersistentVolumeClaim in `server.extraVolumes`) gives them the same files, and Varnish Cache does not lock the file of a file storage (`-s file`): two instances on the same file overwrite each other's objects and crash.
+
+A Pod that cannot get a node of its own stays Pending. This includes the surge Pod of a Deployment rolling update when there are as many replicas as nodes: with fewer than four replicas the default strategy removes no old Pod first, so the rollout stalls unless `server.strategy` sets `rollingUpdate.maxUnavailable` to 1 or more, or a spare node exists.
+
+When the cache is kept in memory only and the Pods share no volume, the rule can be relaxed to a preference:
+
+```yaml
+server:
+  affinity: |
+    podAntiAffinity:
       preferredDuringSchedulingIgnoredDuringExecution:
         - weight: 100
           podAffinityTerm:
@@ -1148,27 +1168,9 @@ An object that conforms to the Kubernetes [tolerations][k8s-pod-v1-pods] definit
                 app.kubernetes.io/name: {{ include "varnish-common.name" . }}
                 app.kubernetes.io/instance: {{ .Release.Name }}
             topologyKey: kubernetes.io/hostname
-    ```
-
-This configuration is used to fine-grain control the scheduling of the Pod. By default, the scheduler is asked to prefer a different node for each Varnish Cache Pod. This is a preference, weighed against the other scores of the scheduler: two Pods can end up on the same node even when another node could take one of them. Use the required rule below when the Pods must run on different nodes. To disable this behavior, set to empty string (""). The value can be set as either an object or a template string.
-
-To require one Pod per node:
-
-```yaml
-server:
-  affinity: |
-    podAntiAffinity:
-      requiredDuringSchedulingIgnoredDuringExecution:
-        - labelSelector:
-            matchLabels:
-              app.kubernetes.io/name: {{ include "varnish-common.name" . }}
-              app.kubernetes.io/instance: {{ .Release.Name }}
-          topologyKey: kubernetes.io/hostname
 ```
 
-A Pod that cannot get a node of its own then stays Pending. This includes the surge Pod of a Deployment rolling update when there are as many replicas as nodes: with fewer than four replicas the default strategy removes no old Pod first, so the rollout stalls unless `server.strategy` sets `rollingUpdate.maxUnavailable` to 1 or more, or a spare node exists.
-
-Charts before 1.12.0 required one Pod per node by default. The Pods of a release made with one of them keep that rule until they are replaced, and the scheduler applies it to the Pods that would join them on their node. The first upgrade of such a release is therefore still a rollout under the constraint above: the preferred default takes effect from the rollout after it.
+A preference is weighed against the other scores of the scheduler: two Pods can end up on the same node even when another node could take one of them. The Pods that run with the required rule keep it until they are replaced: the rollout that switches a release to the preference is still under the constraint above.
 
 **server.topologySpreadConstraints**
 

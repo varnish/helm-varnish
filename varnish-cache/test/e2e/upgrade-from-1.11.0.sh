@@ -7,9 +7,8 @@
 #
 # This uses the current kubectl context, and works in its own namespace. Pods
 # do start here: the cluster must be able to pull the Varnish Cache image, and
-# needs two schedulable nodes: the Pod of the published chart requires a node
-# of its own, whatever the affinity of the Pod that replaces it, and the new Pod
-# starts before the old one stops.
+# needs two schedulable nodes, as with default values two Pods of a release
+# never share a node, and the new Pod starts before the old one stops.
 #
 # The published chart is pulled from the registry, so this needs network
 # access.

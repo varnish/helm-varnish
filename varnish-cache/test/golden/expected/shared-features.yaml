@@ -237,14 +237,12 @@ spec:
           name: golden-varnish-cache-tls
       affinity:
         podAntiAffinity:
-          preferredDuringSchedulingIgnoredDuringExecution:
-            - weight: 100
-              podAffinityTerm:
-                labelSelector:
-                  matchLabels:
-                    app.kubernetes.io/name: varnish-cache
-                    app.kubernetes.io/instance: golden
-                topologyKey: kubernetes.io/hostname
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app.kubernetes.io/name: varnish-cache
+                  app.kubernetes.io/instance: golden
+              topologyKey: kubernetes.io/hostname
       terminationGracePeriodSeconds: 120
 ---
 # Source: varnish-cache/templates/tests/test-connection.yaml

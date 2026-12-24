@@ -165,14 +165,12 @@ spec:
           medium: "Memory"
       affinity:
         podAntiAffinity:
-          preferredDuringSchedulingIgnoredDuringExecution:
-            - weight: 100
-              podAffinityTerm:
-                labelSelector:
-                  matchLabels:
-                    app.kubernetes.io/name: varnish-enterprise
-                    app.kubernetes.io/instance: golden
-                topologyKey: kubernetes.io/hostname
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app.kubernetes.io/name: varnish-enterprise
+                  app.kubernetes.io/instance: golden
+              topologyKey: kubernetes.io/hostname
 ---
 # Source: varnish-enterprise/templates/tests/test-connection.yaml
 apiVersion: v1
