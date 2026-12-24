@@ -54,6 +54,7 @@ spec:
     - name: http
       port: 80
       targetPort: 6081
+      nodePort: 30080
   selector:
     app.kubernetes.io/name: varnish-cache
     app.kubernetes.io/instance: golden

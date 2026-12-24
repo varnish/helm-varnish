@@ -962,7 +962,7 @@ server:
     # Sets the type of the Service. Can be either `ClusterIP`, `LoadBalancer`, or `NodePort`.
     #
     # See also [Accessing Varnish Enterprise in Kubernetes Cluster](https://docs.varnish-software.com/varnish-helm/guides/accessing-varnish-enterprise/)
-    type: NodePort
+    type: ClusterIP
 
     # Sets a custom [Service ClusterIP](https://kubernetes.io/docs/concepts/services-networking/service/#type-clusterip). This value can be set as either an IP address,
     # or a literal string "None". Only applicable when `server.service.type` is set to ClusterIP. When set to
@@ -1037,6 +1037,7 @@ server:
     internalTrafficPolicy: ""
 
     # Sets the externalTrafficPolicy for the Services. Can be either `Cluster` or `Local`.
+    # Only rendered when server.service.type is NodePort or LoadBalancer.
     externalTrafficPolicy: Cluster
 
   ingress:
