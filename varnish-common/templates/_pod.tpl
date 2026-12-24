@@ -375,6 +375,7 @@ Composing the $varnishArgs list or arguments
 {{- $varnishArgs := list "/usr/sbin/varnishd" "-F" }}
 {{- $varnishArgs = concat $varnishArgs (list "-T" (printf "%s:%s" (include "varnish-common.adminAddress" .) (include "varnish-common.adminPort" .))) }}
 {{- $wrappedDefaultVCL := "wrapped-default.vcl" }}
+{{- $agentCmdfile := "" }}
 {{- if not (empty .Values.server.vcls.routes) }}
   {{- $varnishArgs = concat $varnishArgs (list "-I" "/etc/varnish/vcls/cmds.cli" "-f" "") }}
 {{- else }}
@@ -382,9 +383,12 @@ Composing the $varnishArgs list or arguments
     {{- if not (eq $cmdfileConfig "") }}
       {{ fail "Cannot enable both cmdfile and agent, use either: 'server.cmdfileConfig' or 'server.agent.enabled'" }}
     {{- else if .Values.server.initAgent.enabled }}
-      {{- $varnishArgs = concat $varnishArgs (list "-I" "/etc/varnish/shared/agent/cmds.cli") }}
+      {{- $agentCmdfile = "/etc/varnish/shared/agent/cmds.cli" }}
     {{- else }}
-      {{- $varnishArgs = concat $varnishArgs (list "-I" "/var/lib/varnish-controller/varnish-controller-agent/$(VARNISH_CONTROLLER_AGENT_NAME)/cmds.cli") }}
+      {{- $agentCmdfile = "/var/lib/varnish-controller/varnish-controller-agent/$(VARNISH_CONTROLLER_AGENT_NAME)/cmds.cli" }}
+    {{- end }}
+    {{- if $agentCmdfile }}
+      {{- $varnishArgs = concat $varnishArgs (list "-I" $agentCmdfile) }}
     {{- end }}
   {{- else if not (eq $cmdfileConfig "") }}
     {{- $varnishArgs = concat $varnishArgs (list "-I" .Values.server.cmdfileConfigPath) }}
@@ -629,6 +633,23 @@ Composing the $varnishArgs list or arguments
   {{- if .Values.server.command }}
   command:
     {{- .Values.server.command | toYaml | nindent 4 }}
+  {{- else if $agentCmdfile }}
+  {{- /*
+    The agent writes its command file when it starts, and varnishd exits if
+    the file is not there yet: wait for it rather than restart varnishd.
+  */}}
+  command:
+    - /bin/sh
+    - -c
+    - |
+      if [ ! -e "$0" ]; then
+        trap 'exit 143' TERM
+        echo "Waiting for the Varnish Controller agent to write $0"
+        until [ -e "$0" ]; do sleep 1; done
+        trap - TERM
+      fi
+      exec "$@"
+    {{- prepend $varnishArgs $agentCmdfile | toYaml | nindent 4 }}
   {{- else }}
   command:
     {{- $varnishArgs | toYaml | nindent 4 }}
